@@ -1,0 +1,6 @@
+{
+  "name": "Hospitality SaaS",
+  "description": "Multi-tenant Hospitality SaaS platform for restaurants and cafes with bilingual English and Amharic QR menus.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

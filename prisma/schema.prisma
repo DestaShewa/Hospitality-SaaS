@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BusinessStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+}
+
+enum BusinessRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum Locale {
+  EN
+  AM
+}
+
+model User {
+  id              String               @id @default(uuid()) @db.Uuid
+  email           String               @unique
+  emailVerified   Boolean              @default(false)
+  passwordHash    String?
+  name            String
+  image           String?
+  isPlatformAdmin Boolean              @default(false)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  memberships     BusinessMembership[]
+  sessions        Session[]
+  accounts        Account[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id @default(uuid()) @db.Uuid
+  accountId             String
+  providerId            String
+  userId                String    @db.Uuid
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model Business {
+  id               String                @id @default(uuid()) @db.Uuid
+  slug             String                @unique
+  nameEn           String
+  nameAm           String?
+  descriptionEn    String?
+  descriptionAm    String?
+  phone            String?
+  email            String?
+  whatsapp         String?
+  website          String?
+  addressEn        String?
+  addressAm        String?
+  city             String?
+  country          String?
+  openingHoursText String?
+  logoUrl          String?
+  defaultLocale    Locale                @default(EN)
+  status           BusinessStatus        @default(DRAFT)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  memberships      BusinessMembership[]
+  slugHistories    BusinessSlugHistory[]
+  auditLogs        AuditLog[]
+  categories       MenuCategory[]
+  items            MenuItem[]
+
+  @@index([status])
+  @@map("businesses")
+}
+
+model MenuCategory {
+  id            String       @id @default(uuid()) @db.Uuid
+  businessId    String       @db.Uuid
+  nameEn        String
+  nameAm        String?
+  descriptionEn String?
+  descriptionAm String?
+  sortOrder     Int          @default(0)
+  isActive      Boolean      @default(true)
+  isPublished   Boolean      @default(false)
+  isVisible     Boolean      @default(true)
+  archivedAt    DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  items    MenuItem[]
+
+  @@index([businessId, sortOrder])
+  @@index([businessId, isActive])
+  @@index([businessId, archivedAt])
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id            String       @id @default(uuid()) @db.Uuid
+  businessId    String       @db.Uuid
+  categoryId    String       @db.Uuid
+  nameEn        String
+  nameAm        String?
+  descriptionEn String?
+  descriptionAm String?
+  price         Decimal      @db.Decimal(10, 2)
+  currency      String       @default("ETB")
+  imageUrl      String?
+  isAvailable   Boolean      @default(true)
+  isPublished   Boolean      @default(false)
+  isVisible     Boolean      @default(true)
+  sortOrder     Int          @default(0)
+  archivedAt    DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, categoryId, sortOrder])
+  @@index([businessId, isAvailable])
+  @@index([businessId, archivedAt])
+  @@map("menu_items")
+}
+
+model BusinessSlugHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  slug       String   @unique
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@map("business_slug_histories")
+}
+
+model AuditLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  actorUserId String?   @db.Uuid
+  businessId  String?   @db.Uuid
+  action      String
+  targetType  String
+  targetId    String
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+
+  actor    User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model BusinessMembership {
+  id         String       @id @default(uuid()) @db.Uuid
+  businessId String       @db.Uuid
+  userId     String       @db.Uuid
+  role       BusinessRole
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, userId])
+  @@index([userId])
+  @@index([businessId])
+  @@map("business_memberships")
+}
