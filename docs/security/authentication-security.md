@@ -43,6 +43,8 @@
 - **CSRF & Origin Validation:** All mutating route handlers and Server Actions verify `Origin`/`Referer` against expected host (`APP_URL` / request `Host`) and reject mismatches with `403`.
 - **No Insecure Preview Compromises:** Production cookie security (`HttpOnly`, `Secure`, `SameSite=Lax`) **must never be weakened** to work around AI Studio's cross-origin preview iframe. When the preview iframe blocks `SameSite=Lax` cookies during auth testing, verify authentication in a standalone browser tab or local environment.
 
+- **Staff Invitations (`DEC-008`):** Raw invitation tokens are generated only for copyable `/invite/[token]` links and are never stored. Only SHA-256 token hashes are persisted. Invitations expire after seven days, are single-use, require a matching verified authenticated email, and do not grant membership until accepted atomically.
+
 ---
 
 ## 5. Invitation Security (`APPROVED` — `DEC-008`)
@@ -60,7 +62,7 @@
 - **Validation:** `zod` schemas on every API route and Server Action.
 - **XSS Prevention:** Plain-text only for profiles, menus, and feedback; no `dangerouslySetInnerHTML`.
 - **SQL Injection Prevention:** Exclusive use of Prisma parameterized queries.
-- **Feedback Abuse Protection (`DEC-006`):** Server-side `1–5` rating validation, comment length limits, plain-text sanitization, and per-IP + per-slug rate limiting on `POST /api/public/menus/[slug]/feedback`.
+- **Feedback Abuse Protection (`DEC-006`):** Server-side optional `1–5` rating and required message validation, request-size limits, a honeypot, idempotency keys, and per-IP + per-slug rate limiting on `POST /api/public/menus/[slug]/feedback`. The in-memory limiter is best-effort per application process; IP values are hashed in memory and never stored with feedback.
 
 ---
 

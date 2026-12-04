@@ -9,6 +9,7 @@ const headersMock = vi.fn();
 const getSessionMock = vi.fn();
 const signOutServerMock = vi.fn();
 const deleteManyMock = vi.fn();
+const findUserMock = vi.fn();
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
 const signOutClientMock = vi.fn();
@@ -38,6 +39,9 @@ vi.mock('@/modules/auth/auth', () => ({
 
 vi.mock('@/lib/db/prisma', () => ({
   getPrismaClient: () => ({
+    user: {
+      findUnique: (args: unknown) => findUserMock(args),
+    },
     session: {
       deleteMany: (args: unknown) => deleteManyMock(args),
     },
@@ -62,6 +66,7 @@ describe('Server session guards and logout flow', () => {
     getSessionMock.mockReset();
     signOutServerMock.mockReset();
     deleteManyMock.mockReset();
+    findUserMock.mockReset();
     pushMock.mockReset();
     refreshMock.mockReset();
     signOutClientMock.mockReset();
@@ -96,6 +101,7 @@ describe('Server session guards and logout flow', () => {
         isPlatformAdmin: false,
       },
     });
+    findUserMock.mockResolvedValue({ disabledAt: null });
 
     const result = await requireAuthenticatedUser(
       new Headers({ cookie: 'better-auth.session_token=signed-cookie-value' })
@@ -103,6 +109,31 @@ describe('Server session guards and logout flow', () => {
 
     expect(result.user.email).toBe('manager@cafe.et');
     expect('token' in result.session).toBe(false);
+  });
+
+  it('rejects sessions for globally deactivated accounts', async () => {
+    getSessionMock.mockResolvedValue({
+      session: {
+        id: 'session-disabled',
+        userId: 'user-disabled',
+        expiresAt: new Date('2026-12-01T00:00:00.000Z'),
+      },
+      user: {
+        id: 'user-disabled',
+        email: 'disabled@example.com',
+        name: 'Disabled User',
+        emailVerified: true,
+        image: null,
+        isPlatformAdmin: false,
+      },
+    });
+    findUserMock.mockResolvedValue({ disabledAt: new Date() });
+
+    const result = await getCurrentSession(
+      new Headers({ cookie: 'better-auth.session_token=signed-cookie-value' })
+    );
+
+    expect(result).toBeNull();
   });
 
   it('revokes all database sessions for a user via Prisma deleteMany', async () => {

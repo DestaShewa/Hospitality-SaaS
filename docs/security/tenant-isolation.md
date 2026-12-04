@@ -29,7 +29,7 @@ For every protected request targeting `/dashboard/[businessId]/...` or `/api/das
 
 ## 3. Data-Access Isolation Rules (`APPROVED`)
 
-1. **Tenant-Scoped `WHERE` Clauses:** All queries/updates/deletes on `MenuCategory`, `MenuItem`, `Feedback`, `Invitation`, `BusinessMembership`, `DailyBusinessMetric`, and `Subscription` must filter by `businessId: ctx.businessId`.
+1. **Tenant-Scoped `WHERE` Clauses:** All queries/updates/deletes on `MenuCategory`, `MenuItem`, `Feedback`, `Invitation`, `BusinessMembership`, `MenuVisit`, and `Subscription` must filter by `businessId: ctx.businessId`.
 2. **Cross-Entity Ownership:** Creating/moving a `MenuItem` into `categoryId` must verify `MenuCategory` belongs to `ctx.businessId`.
 3. **Public Visibility Enforcement (`DEC-013`):** Public menu endpoints must filter server-side for `Business.status === 'ACTIVE'`, `MenuCategory.isPublished === true && isVisible === true`, and `MenuItem.isPublished === true && isVisible === true`. Draft or hidden items must never be returned in public payloads.
 4. **Uniform Error Responses:** Out-of-tenant resource IDs return `404 Not Found` (never leaking cross-tenant record existence).

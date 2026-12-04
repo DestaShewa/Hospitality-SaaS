@@ -23,6 +23,27 @@ enum Locale {
   AM
 }
 
+enum FeedbackStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
 model User {
   id              String               @id @default(uuid()) @db.Uuid
   email           String               @unique
@@ -31,13 +52,20 @@ model User {
   name            String
   image           String?
   isPlatformAdmin Boolean              @default(false)
+  disabledAt      DateTime?
+  createdById     String?              @db.Uuid
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   memberships     BusinessMembership[]
   sessions        Session[]
   accounts        Account[]
   auditLogs       AuditLog[]
+  sentInvitations Invitation[]
+  createdBy       User?                @relation("UserCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers    User[]               @relation("UserCreator")
 
+  @@index([createdById])
+  @@index([disabledAt])
   @@map("users")
 }
 
@@ -108,6 +136,8 @@ model Business {
   country          String?
   openingHoursText String?
   logoUrl          String?
+  suspendedAt      DateTime?
+  suspensionReason String?
   defaultLocale    Locale                @default(EN)
   status           BusinessStatus        @default(DRAFT)
   createdAt        DateTime              @default(now())
@@ -117,6 +147,10 @@ model Business {
   auditLogs        AuditLog[]
   categories       MenuCategory[]
   items            MenuItem[]
+  feedback        Feedback[]
+  invitations     Invitation[]
+  subscriptions   Subscription[]
+  menuVisits      MenuVisit[]
 
   @@index([status])
   @@map("businesses")
@@ -174,6 +208,25 @@ model MenuItem {
   @@map("menu_items")
 }
 
+model Feedback {
+  id             String   @id @default(uuid()) @db.Uuid
+  businessId     String   @db.Uuid
+  rating         Int?
+  message        String   @db.VarChar(1000)
+  locale         Locale?
+  submissionKey  String   @db.Uuid
+  status         FeedbackStatus @default(OPEN)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, submissionKey])
+  @@index([businessId, createdAt(sort: Desc)])
+  @@index([businessId, status, createdAt(sort: Desc)])
+  @@map("feedback")
+}
+
 model BusinessSlugHistory {
   id         String   @id @default(uuid()) @db.Uuid
   businessId String   @db.Uuid
@@ -209,6 +262,7 @@ model BusinessMembership {
   businessId String       @db.Uuid
   userId     String       @db.Uuid
   role       BusinessRole
+  displayName String?     @db.VarChar(120)
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -219,4 +273,56 @@ model BusinessMembership {
   @@index([userId])
   @@index([businessId])
   @@map("business_memberships")
+}
+
+model Invitation {
+  id             String           @id @default(uuid()) @db.Uuid
+  businessId     String           @db.Uuid
+  invitedById    String           @db.Uuid
+  email          String
+  role           BusinessRole
+  status         InvitationStatus @default(PENDING)
+  tokenHash      String           @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invitedBy User     @relation(fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+  @@index([businessId, email])
+  @@index([expiresAt])
+  @@map("invitations")
+}
+
+model Subscription {
+  id        String             @id @default(uuid()) @db.Uuid
+  businessId String            @db.Uuid
+  planName  String             @default("PILOT")
+  status    SubscriptionStatus @default(TRIAL)
+  startsAt  DateTime
+  endsAt    DateTime?
+  notes     String?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model MenuVisit {
+  id        String   @id @default(uuid()) @db.Uuid
+  businessId String  @db.Uuid
+  visitedAt DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, visitedAt(sort: Desc)])
+  @@map("menu_visits")
 }

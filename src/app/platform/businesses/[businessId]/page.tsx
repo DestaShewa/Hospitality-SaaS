@@ -5,6 +5,7 @@ import { PlatformForbidden } from '@/components/platform/platform-forbidden';
 import { BusinessStatusIndicator } from '@/components/platform/status-indicator';
 import { getPlatformAdminContext } from '@/modules/admin/authz';
 import { getPlatformBusinessDetail } from '@/modules/admin/service';
+import { SubscriptionManager } from '@/components/platform/subscription-manager';
 
 export const dynamic = 'force-dynamic';
 
@@ -150,6 +151,13 @@ export default async function PlatformBusinessDetailPage({
           ) : null}
         </dl>
       </section>
+
+      <SubscriptionManager
+        businessId={business.id}
+        businessStatus={business.status}
+        subscription={business.subscription}
+        suspensionReason={business.suspensionReason}
+      />
 
       <section className="rounded-xl border border-stone-200 bg-white">
         <div className="flex items-center gap-2 border-b border-stone-200 px-6 py-4">

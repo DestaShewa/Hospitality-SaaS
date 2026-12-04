@@ -8,11 +8,12 @@
 ## 1. Role Separation & Hierarchy (`APPROVED`)
 
 - **Platform Admin (`user.isPlatformAdmin === true`):** Platform-plane operator only. Separate from ordinary `BusinessMembership` roles. Holding `Owner` in a business grants zero platform authority; being `Platform Admin` does not bypass business membership for business-internal menu/feedback mutations.
-- **Owner (`OWNER`):** Full authority over their assigned `Business` (subject to platform suspension and platform-level subscription rules).
-- **Manager (`MANAGER`):** Restricted business management authority (cannot change slug, cannot invite/remove `MANAGER` or `OWNER`, cannot modify business-level subscription settings).
+- **Owner (`OWNER`):** Full authority over their assigned `Business` (subject to platform suspension and platform-level subscription rules); can manage `MANAGER` and `STAFF` memberships, but not other Owners or Platform Admins.
+- **Manager (`MANAGER`):** Restricted business management authority (cannot change slug, cannot manage `MANAGER`/`OWNER` memberships, cannot modify business-level subscription settings).
 - **Staff (`STAFF`):** Restricted operational access (toggle item `isAvailable`, read-only menu/QR, read-only feedback, limited read-only analytics).
+- Business roles are stored on `BusinessMembership`; `User` remains the Better Auth identity. A business-scoped display name never changes the global account name.
 - **Global Invariants:**
-  1. Only `OWNER` may remove a `MANAGER` or `OWNER`, or change member roles.
+  1. Platform Admin manages non-admin accounts platform-wide. Owner manages only Manager/Staff memberships in that business. Manager manages only Staff memberships in that business. Staff cannot manage users.
   2. **No role may remove or demote the last `OWNER` of a business.**
   3. Every `/dashboard/[businessId]/...` and `/api/dashboard/[businessId]/...` call verifies: authenticated user → business exists → active membership for `businessId` → membership role → required permission.
 
@@ -24,6 +25,8 @@
 
 | Resource | Action | Allowed Role | Scope | Preconditions | Authz Requirements & Restrictions |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| User account | List accounts, create invitations, edit name/email, reactivate/deactivate | Platform Admin | Platform | Authenticated | `/platform/users`; excludes Platform Admin accounts; deactivation revokes sessions and preserves the account/audit history; cannot deactivate self or a sole business Owner |
+| Business membership | Change role or remove membership | Platform Admin | Selected business | Target membership exists | Only non-admin users; removing the last Owner is rejected; membership removal does not delete the global account |
 | Business | List / Search all businesses | Platform Admin | Platform | Authenticated | `isPlatformAdmin === true`; owners/managers/staff receive `403` |
 | Business | Provision / Onboard new business + initial Owner invite | Platform Admin | Platform | Valid unique non-reserved slug | `isPlatformAdmin === true`; no public self-signup (`DEC-011`) |
 | Business | Activate / Suspend (`DRAFT \| ACTIVE \| SUSPENDED`) | Platform Admin | Platform | Business exists | `isPlatformAdmin === true`; logs to `AuditLog` (`DEC-014`) |
@@ -41,7 +44,7 @@
 | Subscription | View business subscription status & plan info | `OWNER`, `MANAGER` | Single `businessId` | Active membership | `STAFF` denied (`403`) |
 | Subscription | Business-level subscription preference / renewal request notes (subject to platform rules) | `OWNER` | Single `businessId` | Active membership; business not `SUSPENDED` | Cannot override Platform Admin status (`TRIAL`/`ACTIVE`/`PAST_DUE`) or self-unsuspend (`DEC-004`, `DEC-007`) |
 
-### 2.3 Menu Categories, Items, Publishing & QR (`/dashboard/[businessId]/menu`, `/qr`)
+### 2.3 Menu Categories, Items, Publishing & QR (`/dashboard/[businessId]/menu`, `/qr-code`)
 
 | Resource | Action | Allowed Role | Scope | Preconditions | Authz Requirements & Restrictions |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -56,9 +59,9 @@
 
 | Resource | Action | Allowed Role | Scope | Preconditions | Authz Requirements & Restrictions |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Public Feedback | Submit anonymous feedback (`rating 1..5`, plain-text `comment`) | Public Diner | Resolved `slug` | `Business.status === ACTIVE`; within rate limit | No account required; never grants dashboard access |
+| Public Feedback | Submit anonymous required plain-text `message` and optional `rating 1..5` | Public Diner | Resolved `slug` | `Business.status === ACTIVE`; within rate limit | No account required; never grants dashboard access |
 | Feedback | View feedback list & filter by status/rating | `OWNER`, `MANAGER`, `STAFF` | Single `businessId` | Active membership | `STAFF` has **read-only** access (`DEC-007`) |
-| Feedback | Update status (`NEW \| REVIEWED \| RESOLVED \| ARCHIVED`) & internal note | `OWNER`, `MANAGER` | Single `businessId` | Feedback belongs to `businessId`; business not `SUSPENDED` | `STAFF` denied (`403`); no unapproved auto-delete (`DEC-006`) |
+| Feedback | Update status (`OPEN \| IN_PROGRESS \| RESOLVED`) | `OWNER`, `MANAGER` | Single `businessId` | Feedback belongs to `businessId`; business not `SUSPENDED` | `STAFF` denied (`403`); no feedback deletion (`DEC-006`) |
 | Analytics | View full MVP analytics (views, feedback totals, rating summaries, trends) | `OWNER`, `MANAGER` | Single `businessId` | Active membership | Daily aggregated metrics (`DEC-009`) |
 | Analytics | View limited read-only analytics summary (headline counts/avg rating) | `STAFF` | Single `businessId` | Active membership | Limited read-only scope (`DEC-007`) |
 
@@ -66,14 +69,15 @@
 
 | Resource | Action | Allowed Role | Scope | Preconditions | Authz Requirements & Restrictions |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Staff / Invites | View staff list & pending invitations | `OWNER`, `MANAGER` | Single `businessId` | Active membership | `STAFF` denied (`403`) |
-| Invitation | Invite `STAFF` (7-day expiry, copyable link) | `OWNER`, `MANAGER` | Single `businessId` | Valid email; not already an active member; business not `SUSPENDED` | `MANAGER` may invite **only `STAFF`** (`DEC-007`); cannot invite `MANAGER` or `OWNER` |
-| Invitation | Invite `MANAGER` or `OWNER` | `OWNER` | Single `businessId` | Valid email; business not `SUSPENDED` | `MANAGER` & `STAFF` denied (`403`) |
-| Invitation | Revoke pending invitation | `OWNER`, `MANAGER` (for `STAFF` invites) | Single `businessId` | Invitation is `PENDING` and belongs to `businessId` | `MANAGER` cannot revoke `MANAGER`/`OWNER` invites; logs to `AuditLog` (`DEC-014`) |
-| Invitation | Accept invitation (`/invite/[token]`) | Authenticated User | Target `Invitation` | Valid non-expired `PENDING` token; `user.email === invitation.email` | Single-use; marks `ACCEPTED` & creates `BusinessMembership` atomically |
-| Membership | Change member role | `OWNER` | Single `businessId` | Target membership belongs to `businessId` | Cannot demote last `OWNER` (`409`); logs to `AuditLog` (`DEC-014`) |
-| Membership | Remove `STAFF` | `OWNER`, `MANAGER` *(restricted)* | Single `businessId` | Target membership is `STAFF` in `businessId` | Wait: per `DEC-007` "Only Owner may remove Managers or Owners" — `MANAGER` may only remove `STAFF` or if restricted further, `OWNER` only; logs to `AuditLog` |
-| Membership | Remove `MANAGER` or `OWNER` | `OWNER` | Single `businessId` | Target belongs to `businessId` | **Only `OWNER`** may remove `MANAGER`/`OWNER`; **no role may remove the last `OWNER`** (`409`); logs to `AuditLog` |
+| Staff / Invites | View permitted staff list & invitations | `OWNER`, `MANAGER` | Single `businessId` | Active membership | Owners see Manager/Staff; Managers see Staff only; Admin accounts are excluded; Staff receives `403` |
+| Invitation | Invite `STAFF` (7-day expiry, single-use link) | `OWNER`, `MANAGER` | Single `businessId` | Valid email; not already a member; business not `SUSPENDED` | Manager may invite only Staff; Owner may invite Staff or Manager, not Owner |
+| Invitation | Invite `OWNER`, `MANAGER`, or `STAFF` | Platform Admin | Selected business | Business is not `SUSPENDED` | Platform Admin account cannot be invited into a business role |
+| Invitation | Revoke pending invitation | `OWNER` (Manager/Staff) or `MANAGER` (Staff only) | Single `businessId` | Invitation is `PENDING` and belongs to `businessId` | Staff receives `403`; authorization is enforced in the service, not just the UI |
+| Invitation | Create account and accept (`/invite/[token]`) | Invited person | Target `Invitation` | Valid non-expired token; invited email is bound to account | New invitees set their own password; token is single-use; account, membership, and acceptance are created atomically |
+| Membership | Change role | `OWNER` | Single `businessId` | Target is Manager/Staff in `businessId` | Cannot target an Owner or Platform Admin; cannot assign Owner; logs to `AuditLog` |
+| Membership | Edit business display name | `OWNER` (Manager/Staff), `MANAGER` (Staff only) | Single `businessId` | Target membership belongs to `businessId` | Changes a membership-scoped display name, not the global Better Auth identity |
+| Membership | Remove a member | `OWNER` (Manager/Staff), `MANAGER` (Staff only) | Single `businessId` | Target membership belongs to `businessId` | Removes only this business membership; Owners cannot target other Owners; no role may remove the last Owner |
+| User account | Edit global name/email; deactivate/reactivate | Platform Admin | Platform | Non-admin user exists | Email changes clear verification and revoke sessions; deactivation revokes sessions and is reversible; no hard delete |
 
 ### 2.6 Public Menu & Account Self-Service
 

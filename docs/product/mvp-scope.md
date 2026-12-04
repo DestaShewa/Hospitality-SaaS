@@ -16,10 +16,10 @@
 | **Menu Categories & Items** | EN/AM fields (EN required, AM optional), explicit draft/published/hidden/unavailable rules, optional image URL | [Database Design](../database/database-design.md) |
 | **Public Menu (`/m/[slug]`)** | Mobile-first public menu with EN/አማ toggle, English fallback, server-side visibility enforcement | [UI/UX Spec](../ui/ui-ux-specification.md) |
 | **QR Generation** | Business-level QR targeting `/m/[slug]` with SVG/PNG/print export | [UI/UX Spec](../ui/ui-ux-specification.md) |
-| **Anonymous Feedback** | `1–5` rating + plain-text comment without accounts; rate-limited; private dashboard management (`NEW \| REVIEWED \| RESOLVED \| ARCHIVED`) | [Business Rules](./business-rules.md) |
+| **Anonymous Feedback** | Required plain-text message + optional `1–5` rating without accounts; rate-limited; private storage | [Business Rules](./business-rules.md) |
 | **Staff & Invitations** | `OWNER`, `MANAGER`, `STAFF` roles; 7-day single-use hashed copyable invite links (no SMTP) | [Permission Matrix](../security/permission-matrix.md) |
-| **Basic Analytics** | Daily aggregated `DailyBusinessMetric` (daily menu views, feedback totals, rating summaries, basic trends) | [Business Rules](./business-rules.md) |
-| **Subscriptions & Status** | Manual Platform Admin-managed subscription state separate from operational `Business.status` | [Business Rules](./business-rules.md) |
+| **Basic Analytics** | Privacy-conscious menu visit events and 7/30/90-day menu, feedback, status, and rating summaries | [Business Rules](./business-rules.md) |
+| **Subscriptions & Status** | Manual Platform Admin-managed `TRIAL \| ACTIVE \| PAST_DUE \| CANCELED \| EXPIRED` subscription state separate from operational `DRAFT \| ACTIVE \| SUSPENDED` status | [Business Rules](./business-rules.md) |
 | **Audit Log** | Lightweight `AuditLog` for suspensions, role changes, removals, invite revocations, sensitive settings | [Auth & Security](../security/authentication-security.md) |
 
 ---

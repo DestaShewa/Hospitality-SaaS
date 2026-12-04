@@ -1,5 +1,6 @@
 import 'server-only';
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import { getPrismaClient } from '@/lib/db/prisma';
@@ -23,6 +24,23 @@ function createBetterAuth() {
           required: false,
           defaultValue: false,
           input: false,
+        },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const user = await prisma.user.findUnique({
+              where: { id: session.userId },
+              select: { disabledAt: true },
+            });
+            if (user?.disabledAt) {
+              throw new APIError('UNAUTHORIZED', {
+                message: 'Invalid email or password.',
+              });
+            }
+          },
         },
       },
     },

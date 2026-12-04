@@ -45,6 +45,7 @@ export default async function MenuItemsPage({ params }: MenuItemsPageProps) {
     currency: item.currency,
     imageUrl: item.imageUrl ?? null,
     isAvailable: item.isAvailable,
+    isPublished: item.isPublished,
     sortOrder: item.sortOrder,
     category: {
       id: item.category.id,

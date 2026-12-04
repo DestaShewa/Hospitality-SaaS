@@ -39,6 +39,7 @@ interface SerializedMenuItem {
   currency: string;
   imageUrl: string | null;
   isAvailable: boolean;
+  isPublished: boolean;
   sortOrder: number;
   category: {
     id: string;
@@ -114,6 +115,41 @@ export function MenuItemsManager({
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error updating availability');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleTogglePublished(item: SerializedMenuItem) {
+    if (isStaff || isLoading) return;
+
+    setIsLoading(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const res = await fetch(`/api/dashboard/${businessId}/menu/items/${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPublished: !item.isPublished }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update publication status');
+      }
+
+      setItems((prev) =>
+        prev.map((current) =>
+          current.id === item.id
+            ? { ...current, isPublished: data.item.isPublished }
+            : current
+        )
+      );
+      setSuccess(`"${item.nameEn}" ${item.isPublished ? 'unpublished' : 'published'}.`);
+      router.refresh();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error updating publication status');
     } finally {
       setIsLoading(false);
     }
@@ -376,6 +412,15 @@ export function MenuItemsManager({
                     >
                       {item.isAvailable ? 'Available' : 'Unavailable'}
                     </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        item.isPublished
+                          ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                          : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      }`}
+                    >
+                      {item.isPublished ? 'Published' : 'Draft'}
+                    </span>
                   </div>
 
                   {(item.descriptionEn || item.descriptionAm) && (
@@ -395,6 +440,20 @@ export function MenuItemsManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
+                  {!isStaff && (
+                    <Button
+                      type="button"
+                      variant={item.isPublished ? 'outline' : 'default'}
+                      size="sm"
+                      onClick={() => handleTogglePublished(item)}
+                      disabled={isLoading}
+                      className="h-8 text-xs"
+                      aria-label={`${item.isPublished ? 'Unpublish' : 'Publish'} ${item.nameEn}`}
+                    >
+                      {item.isPublished ? 'Unpublish' : 'Publish'}
+                    </Button>
+                  )}
+
                   {/* Availability Toggle: Allowed for Owner, Manager, and Staff */}
                   <Button
                     type="button"

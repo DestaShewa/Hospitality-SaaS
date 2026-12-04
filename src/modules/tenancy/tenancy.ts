@@ -1,6 +1,7 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { getPrismaClient } from '@/lib/db/prisma';
+import { isBusinessSubscriptionEligible } from '@/modules/subscriptions/access-control';
 
 export async function getAccessibleBusinessesForUser(userId: string) {
   const prisma = getPrismaClient();
@@ -42,6 +43,13 @@ export async function requireBusinessContext(businessId: string, userId: string)
   });
 
   if (!membership) {
+    notFound();
+  }
+
+  if (membership.business.status === 'SUSPENDED') {
+    notFound();
+  }
+  if (!(await isBusinessSubscriptionEligible(businessId))) {
     notFound();
   }
 

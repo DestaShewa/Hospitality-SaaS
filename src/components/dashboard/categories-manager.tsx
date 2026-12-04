@@ -180,6 +180,35 @@ export function CategoriesManager({
     }
   }
 
+  async function handleTogglePublished(cat: Category) {
+    if (isStaff || isLoading) return;
+
+    setIsLoading(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const res = await fetch(`/api/dashboard/${businessId}/menu/categories/${cat.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPublished: !cat.isPublished }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update publication status');
+
+      setCategories((prev) => prev.map((c) => (c.id === cat.id ? data.category : c)));
+      setSuccess(
+        `Category "${cat.nameEn}" ${cat.isPublished ? 'unpublished' : 'published'}.`
+      );
+      router.refresh();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error updating publication status');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   async function handleArchive(categoryId: string) {
     if (isStaff || isLoading) return;
 
@@ -272,7 +301,8 @@ export function CategoriesManager({
         <div>
           <h3 className="text-lg font-semibold text-stone-900">Active Menu Categories</h3>
           <p className="text-sm text-stone-600">
-            Organize your menu sections in English and Amharic.
+            Organize your menu sections in English and Amharic. Publish active categories and their
+            items to show them on the customer menu.
           </p>
         </div>
         {!isStaff && !isCreating && !editingId && (
@@ -453,6 +483,15 @@ export function CategoriesManager({
                   >
                     {cat.isActive ? 'Active' : 'Inactive'}
                   </span>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                      cat.isPublished
+                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                    }`}
+                  >
+                    {cat.isPublished ? 'Published' : 'Draft'}
+                  </span>
                 </div>
                 {(cat.descriptionEn || cat.descriptionAm) && (
                   <p className="text-xs text-stone-600 pl-6">
@@ -497,6 +536,18 @@ export function CategoriesManager({
                     className="h-8 border-stone-300 text-xs"
                   >
                     {cat.isActive ? 'Deactivate' : 'Activate'}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant={cat.isPublished ? 'outline' : 'default'}
+                    size="sm"
+                    onClick={() => handleTogglePublished(cat)}
+                    disabled={isLoading}
+                    className="h-8 text-xs"
+                    aria-label={`${cat.isPublished ? 'Unpublish' : 'Publish'} ${cat.nameEn}`}
+                  >
+                    {cat.isPublished ? 'Unpublish' : 'Publish'}
                   </Button>
 
                   <Button

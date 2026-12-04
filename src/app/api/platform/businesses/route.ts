@@ -56,7 +56,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await createBusinessWithOwner(body);
+    const result = await createBusinessWithOwner(body, {
+      creatorUserId: authResult.session.user.id,
+    });
 
     try {
       revalidatePath('/platform');

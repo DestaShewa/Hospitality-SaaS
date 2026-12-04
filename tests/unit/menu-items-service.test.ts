@@ -212,6 +212,16 @@ describe('Menu Items Service', () => {
       ).rejects.toThrow(MenuItemForbiddenError);
     });
 
+    it('does not allow STAFF to publish menu items', async () => {
+      findFirstMock.mockResolvedValue({ id: itemId, businessId, nameEn: 'Coffee' });
+
+      await expect(
+        updateMenuItem(businessId, itemId, userId, 'STAFF', {
+          isPublished: true,
+        })
+      ).rejects.toThrow(MenuItemForbiddenError);
+    });
+
     it('allows STAFF to toggle isAvailable via updateMenuItem', async () => {
       findFirstMock.mockResolvedValue({ id: itemId, businessId, isAvailable: true });
 
@@ -275,9 +285,15 @@ describe('Menu Items Service', () => {
       const res = await updateMenuItem(businessId, itemId, userId, 'OWNER', {
         nameEn: 'Updated Tibs',
         price: '250.00',
+        isPublished: true,
       });
 
       expect(res).toEqual(updatedItem);
+      expect(itemUpdateMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ isPublished: true }),
+        })
+      );
       expect(auditCreateMock).toHaveBeenCalledWith({
         data: expect.objectContaining({
           action: 'MENU_ITEM_UPDATED',

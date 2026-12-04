@@ -10,17 +10,17 @@
 
 | Entity | Purpose | Included | Status |
 | :--- | :--- | :---: | :---: |
-| `User` | Authenticated account identity + `isPlatformAdmin` | Yes | `APPROVED` |
+| `User` | Better Auth identity, platform-admin flag, creator, and reversible deactivation state | Yes | `APPROVED` |
 | `Session` | Better Auth compatible DB-backed session store | Yes | `APPROVED` |
 | `Business` | Multi-tenant root + bilingual profile fields + operational `status` | Yes | `APPROVED` |
 | `BusinessSlugHistory` | Preserves previous slugs for `/m/[oldSlug]` QR redirects (`DEC-010`) | Yes | `APPROVED` |
-| `BusinessMembership` | User ↔ Business membership with `OWNER \| MANAGER \| STAFF` role | Yes | `APPROVED` |
+| `BusinessMembership` | User ↔ Business membership with scoped `OWNER \| MANAGER \| STAFF` role and display name | Yes | `APPROVED` |
 | `MenuCategory` | Bilingual menu sections with explicit `isPublished` & `isVisible` | Yes | `APPROVED` |
 | `MenuItem` | Bilingual items with `isPublished`, `isVisible`, `isAvailable`, optional `imageUrl` | Yes | `APPROVED` |
-| `Feedback` | Anonymous `1–5` rating + plain-text comment + triage status | Yes | `APPROVED` |
+| `Feedback` | Private anonymous message + optional `1–5` rating, business-scoped | Yes | `APPROVED` |
 | `Invitation` | 7-day single-use hashed-token staff invitations | Yes | `APPROVED` |
 | `Subscription` | Manual subscription status separate from `Business.status` | Yes | `APPROVED` |
-| `DailyBusinessMetric` | Lightweight daily menu view aggregation (`DEC-009`) | Yes | `APPROVED` |
+| `MenuVisit` | Minimal public menu visit event with business and UTC timestamp (`DEC-009`) | Yes | `APPROVED` |
 | `AuditLog` | Lightweight audit trail for sensitive operations (`DEC-014`) | Yes | `APPROVED` |
 
 *(Note: Separate `BusinessProfile` and raw `MenuViewEvent` tables were intentionally omitted in favor of `Business` profile columns and `DailyBusinessMetric`.)*
@@ -31,9 +31,10 @@
 
 ### 2.1 `User`
 - **Purpose:** Core user identity (Platform Admins, Owners, Managers, Staff).
-- **Attributes:** `id` (`UUID`, PK), `email` (`String`, unique lowercase), `emailVerified` (`Boolean`, default `false`), `passwordHash` (`String`), `name` (`String`), `isPlatformAdmin` (`Boolean`, default `false`), `createdAt`, `updatedAt`. *(Additional Better Auth fields reconciled during Slice 01 compatibility check.)*
-- **Constraints:** `UNIQUE(email)`.
-- **Retention:** Block hard delete if sole `OWNER` of any business.
+- **Attributes:** `id` (`UUID`, PK), `email` (`String`, unique lowercase), `emailVerified` (`Boolean`, default `false`), `name` (`String`), `isPlatformAdmin` (`Boolean`, default `false`), `disabledAt` (`DateTime?`), `createdById` (`UUID?`, self-FK), `createdAt`, `updatedAt`. Password hashes remain in Better Auth's credential `Account`, not in a second user-password column.
+- **Constraints:** `UNIQUE(email)`, indexes on `createdById` and `disabledAt`.
+- **Rules:** Platform Admin is a separate platform-plane flag, not a business role. Deactivation revokes sessions and retains account/audit history. Creator is nullable and set for Admin-created or invite-created accounts.
+- **Retention:** Prefer reversible deactivation. Prevent deactivation or removal that would leave a business without an Owner.
 
 ### 2.2 `Session`
 - **Purpose:** Server-managed PostgreSQL session backing `HttpOnly; Secure; SameSite=Lax` cookies (`DEC-001`, `DEC-015`).
@@ -61,7 +62,7 @@
 
 ### 2.5 `BusinessMembership`
 - **Purpose:** Associates a `User` with a `Business` and role (`DEC-002`, `DEC-007`).
-- **Attributes:** `id` (`UUID`, PK), `businessId` (`UUID`, FK), `userId` (`UUID`, FK), `role` (`Enum: OWNER | MANAGER | STAFF`), `createdAt`, `updatedAt`.
+- **Attributes:** `id` (`UUID`, PK), `businessId` (`UUID`, FK), `userId` (`UUID`, FK), `role` (`Enum: OWNER | MANAGER | STAFF`), `displayName` (`String?`, max 120; scoped to this membership), `createdAt`, `updatedAt`.
 - **Constraints:** `UNIQUE(businessId, userId)`, `INDEX(userId)`, `INDEX(businessId)`.
 
 ### 2.6 `MenuCategory` (`DEC-005`, `DEC-013`)
@@ -76,14 +77,16 @@
 
 ### 2.8 `Feedback` (`DEC-006`)
 - **Purpose:** Anonymous diner feedback scoped to a business.
-- **Attributes:** `id` (`UUID`, PK), `businessId` (`UUID`, FK), `rating` (`Int`, `CHECK 1..5`), `comment` (`String?`, max 1000 plain text), `locale` (`Enum: EN | AM`, nullable), `status` (`Enum: NEW | REVIEWED | RESOLVED | ARCHIVED`, default `NEW`), `internalNote` (`String?`), `createdAt`, `updatedAt`.
-- **Constraints:** `INDEX(businessId, status, createdAt DESC)`, `INDEX(businessId, rating)`.
-- **Retention Policy:** Deliberate policy required (`FUT-002`); no automatic deletion rules in MVP (`ARCHIVED` used for triage).
+- **Attributes:** `id` (`UUID`, PK), `businessId` (`UUID`, FK), `rating` (`Int?`, `CHECK 1..5`), `message` (`String`, required, max 1000 plain text), `locale` (`Enum: EN | AM`, nullable), `submissionKey` (`UUID`, per-business idempotency key), `createdAt`.
+- **Constraints:** `UNIQUE(businessId, submissionKey)`, `INDEX(businessId, createdAt DESC)`.
+- **Privacy:** Feedback is never included in public menu responses. Dashboard retrieval and triage are deferred to Slice 10.
+- **Retention Policy:** Deliberate policy required (`FUT-002`); no automatic deletion rules are defined in this slice.
 
 ### 2.9 `Invitation` (`DEC-008`)
-- **Purpose:** 7-day single-use staff invitation with hashed token.
+- **Purpose:** 7-day single-use invitation for an Owner, Manager, or Staff business membership with a hashed token.
 - **Attributes:** `id` (`UUID`, PK), `businessId` (`UUID`, FK), `invitedByUserId` (`UUID`, FK → `User.id`), `email` (`String`, normalized lowercase), `role` (`Enum: OWNER | MANAGER | STAFF`), `tokenHash` (`String`, unique SHA-256), `status` (`Enum: PENDING | ACCEPTED | REVOKED | EXPIRED`, default `PENDING`), `expiresAt` (`DateTime`), `acceptedAt` (`DateTime?`), `createdAt`, `updatedAt`.
 - **Constraints:** `UNIQUE(tokenHash)`, `INDEX(businessId, status)`, `INDEX(email, status)`.
+- **Rules:** New invitees create their own password through the invitation link; account, membership, and acceptance are committed atomically. Link possession verifies the invited address. Existing users sign in and accept with the matching email. Deliver tokens only to the intended invitee.
 
 ### 2.10 `Subscription` (`DEC-004`)
 - **Purpose:** Manual commercial subscription tracking decoupled from `Business.status`.

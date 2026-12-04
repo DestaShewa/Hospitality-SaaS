@@ -93,6 +93,7 @@ export const updateMenuItemSchema = z.object({
       message: 'Please provide a valid image URL',
     }),
   isAvailable: z.boolean().optional(),
+  isPublished: z.boolean().optional(),
 });
 
 export const toggleItemAvailabilitySchema = z.object({

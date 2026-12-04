@@ -19,11 +19,11 @@
 
 ## 2. Public Menu (`/m/[slug]`)
 
-- Sticky header with venue name, `EN` / `አማ` language toggle, and feedback trigger.
+- Sticky header with venue name and `EN` / `አማ` language toggle.
 - Displays only `ACTIVE` businesses and `isPublished && isVisible` categories/items (`DEC-013`).
 - Unavailable published items (`isAvailable === false`) show a clear "Unavailable / Sold Out" badge.
 - Optional item thumbnail (`DEC-012`); layout remains balanced without images.
-- Anonymous feedback drawer/modal (`1–5` star rating + optional plain-text comment, `DEC-006`) with submission confirmation and rate-limit error feedback.
+- Anonymous feedback form with a required plain-text message, optional `1–5` rating, submission confirmation, and rate-limit error feedback (`DEC-006`).
 
 ---
 
@@ -35,11 +35,11 @@
   - Clear status badges: `Draft`, `Published`, `Hidden`, `Unavailable`.
   - Quick "Available / Sold Out" toggle accessible to `STAFF`, `MANAGER`, and `OWNER`.
   - Bilingual form tabs/fields (English required, Amharic optional).
-- **Feedback (`/dashboard/[businessId]/feedback`):** Filter by `NEW | REVIEWED | RESOLVED | ARCHIVED` and rating `1–5`; read-only for `STAFF`, triage controls for `OWNER`/`MANAGER`.
+- **Feedback (`/dashboard/[businessId]/feedback`):** Filter by `OPEN | IN_PROGRESS | RESOLVED`, show tenant counts and newest-first submissions, and provide detail/status controls. Read-only for `STAFF`; status updates for `OWNER`/`MANAGER`.
 - **Staff (`/dashboard/[businessId]/staff`):** Active member list + pending invitations (7-day expiry, copyable `/invite/[token]` link, revoke button). Invite role options filtered by caller role (`MANAGER` sees `STAFF` only).
 - **Analytics (`/dashboard/[businessId]/analytics`):** Daily menu views trend, feedback totals, average `1–5` rating, rating breakdown (`STAFF` sees limited summary).
 - **Settings (`/dashboard/[businessId]/settings`):** Bilingual profile form, controlled slug change section (`OWNER` only with QR continuity notice), operational status & subscription badge.
-- **QR Code (`/dashboard/[businessId]/qr`):** Live QR preview, copy URL, Download SVG/PNG, Print Table Card.
+- **QR Code (`/dashboard/[businessId]/qr-code`):** Live QR preview, copy URL, Download PNG, print-ready QR output.
 
 ---
 

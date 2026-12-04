@@ -49,6 +49,12 @@ export default async function PlatformAdminLayout({
               >
                 New Business
               </Link>
+              <Link
+                href="/platform/users"
+                className="text-sm font-medium text-stone-600 transition hover:text-stone-900"
+              >
+                Users
+              </Link>
             </nav>
           </div>
 

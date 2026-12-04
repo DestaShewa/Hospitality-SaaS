@@ -200,6 +200,7 @@ describe('Menu Categories Service', () => {
       const result = await updateCategory(businessId, categoryId, userId, 'OWNER', {
         nameEn: 'Cold Beverages',
         isActive: false,
+        isPublished: true,
       });
 
       expect(result).toEqual(updatedCategory);
@@ -208,6 +209,7 @@ describe('Menu Categories Service', () => {
         data: {
           nameEn: 'Cold Beverages',
           isActive: false,
+          isPublished: true,
         },
       });
     });

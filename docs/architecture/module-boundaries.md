@@ -17,7 +17,7 @@
 | **feedback** | `src/modules/feedback/` | Anonymous `1–5` submission, rate limiting, plain-text validation, status triage | `submitPublicFeedback()`, `listBusinessFeedback()`, `updateFeedbackStatus()` |
 | **staff** | `src/modules/staff/` | Memberships, role updates, last-owner protection, hashed single-use 7-day invitations | `listStaff()`, `createInvitation()`, `acceptInvitation()`, `revokeInvitation()`, `removeMember()` |
 | **subscriptions** | `src/modules/subscriptions/` | Manual subscription status tracking separate from operational status | `getSubscription()`, `updateSubscription()` |
-| **analytics** | `src/modules/analytics/` | Lightweight `DailyBusinessMetric` view counters and MVP summary aggregations | `incrementDailyMenuView()`, `getBusinessAnalyticsSummary()` |
+| **analytics** | `src/modules/analytics/` | Privacy-conscious menu visit events and tenant-scoped period aggregations | `recordPublicMenuVisit()`, `getBusinessAnalytics()` |
 | **admin** | `src/modules/admin/` | Platform Admin business provisioning, owner invite creation, suspension/activation | `listBusinessesAsAdmin()`, `provisionBusinessAsAdmin()`, `setBusinessStatus()` |
 | **audit** | `src/modules/audit/` | Lightweight `AuditLog` persistence for security-sensitive mutations | `recordAuditEvent()` |
 

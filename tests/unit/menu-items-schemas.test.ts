@@ -91,9 +91,11 @@ describe('Menu Items Zod Schemas', () => {
       const parsed = updateMenuItemSchema.parse({
         price: '220.50',
         isAvailable: false,
+        isPublished: true,
       });
       expect(parsed.price).toBe('220.50');
       expect(parsed.isAvailable).toBe(false);
+      expect(parsed.isPublished).toBe(true);
     });
   });
 

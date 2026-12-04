@@ -26,10 +26,10 @@
 | DEC-003 | Active Business Context | Route-based context `/dashboard/[businessId]/...` and `/api/dashboard/[businessId]/...`; URL ID is never authorization by itself | `APPROVED` |
 | DEC-004 | Subscription | Manual subscription management by Platform Admin; separate from operational status; no payment gateway; no auto-suspension solely on `PAST_DUE` | `APPROVED` |
 | DEC-005 | Bilingual Content | English content required, Amharic optional, English fallback for missing Amharic, public language toggle | `APPROVED` |
-| DEC-006 | Feedback | Anonymous, `1–5` rating, statuses `NEW \| REVIEWED \| RESOLVED \| ARCHIVED`, private management, plain-text, server validation, rate limiting, no diner accounts | `APPROVED` |
+| DEC-006 | Feedback | Anonymous, required plain-text message, optional `1–5` rating, statuses `OPEN \| IN_PROGRESS \| RESOLVED`, private management, server validation, rate limiting, no diner accounts | `APPROVED` |
 | DEC-007 | Manager & Staff | Manager: restricted profile edit, `STAFF` invites only, category/item/feedback/analytics management. Staff: toggle item availability, read-only feedback, limited read-only analytics. Only `Owner` removes Managers/Owners | `APPROVED` |
 | DEC-008 | Invitations | 7-day expiry, single-use, cryptographic generation, store SHA-256 `tokenHash`, bound to email + business, email match on accept, revocation, copyable link, no SMTP in MVP | `APPROVED` |
-| DEC-009 | Analytics | Lightweight daily aggregated analytics (`DailyBusinessMetric`): daily menu views, feedback totals, rating summaries, basic trends; no visitor tracking | `APPROVED` |
+| DEC-009 | Analytics | Privacy-conscious public menu visit events aggregated into 7/30/90-day trends, plus feedback totals, rating summaries, and current/period status counts | `APPROVED` |
 | DEC-010 | Slugs | Unique, validated, reserved-word protected, controlled slug changes, redirect support (`BusinessSlugHistory`) where feasible, QR continuity required | `APPROVED` |
 | DEC-011 | Onboarding | Platform Admin-provisioned businesses + Owner invitation; no public self-service business signup in MVP | `APPROVED` |
 | DEC-012 | Menu Images | Optional menu images, never required for publishing | `APPROVED` |

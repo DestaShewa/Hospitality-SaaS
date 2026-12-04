@@ -33,9 +33,11 @@ describe('Menu Categories Zod Schemas', () => {
     const parsed = updateCategorySchema.parse({
       nameEn: 'Updated Section',
       isActive: false,
+      isPublished: true,
     });
     expect(parsed.nameEn).toBe('Updated Section');
     expect(parsed.isActive).toBe(false);
+    expect(parsed.isPublished).toBe(true);
   });
 
   it('validates reorder input items array', () => {

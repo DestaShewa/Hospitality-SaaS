@@ -23,7 +23,20 @@ export async function getCurrentSession(
     headers: requestHeaders,
   });
 
-  return toSafeAuthenticatedSession(rawSession as RawAuthSessionResult | null);
+  const session = toSafeAuthenticatedSession(rawSession as RawAuthSessionResult | null);
+  if (!session) {
+    return null;
+  }
+
+  const user = await getPrismaClient().user.findUnique({
+    where: { id: session.user.id },
+    select: { disabledAt: true },
+  });
+  if (!user || user.disabledAt) {
+    return null;
+  }
+
+  return session;
 }
 
 export async function requireAuthenticatedUser(

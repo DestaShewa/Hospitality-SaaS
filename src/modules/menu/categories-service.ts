@@ -147,6 +147,7 @@ export async function updateCategory(
         ...(input.descriptionEn !== undefined ? { descriptionEn: input.descriptionEn } : {}),
         ...(input.descriptionAm !== undefined ? { descriptionAm: input.descriptionAm } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.isPublished !== undefined ? { isPublished: input.isPublished } : {}),
       },
     });
 

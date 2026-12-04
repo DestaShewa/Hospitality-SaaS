@@ -165,6 +165,12 @@ export async function getPlatformBusinessDetail(
       addressEn: true,
       createdAt: true,
       updatedAt: true,
+      suspendedAt: true,
+      suspensionReason: true,
+      subscriptions: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+      },
       memberships: {
         where: { role: 'OWNER' },
         orderBy: { createdAt: 'asc' },
@@ -197,6 +203,18 @@ export async function getPlatformBusinessDetail(
     addressEn: row.addressEn,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    suspendedAt: row.suspendedAt?.toISOString() ?? null,
+    suspensionReason: row.suspensionReason,
+    subscription: row.subscriptions[0]
+      ? {
+          id: row.subscriptions[0].id,
+          planName: row.subscriptions[0].planName,
+          status: row.subscriptions[0].status,
+          startsAt: row.subscriptions[0].startsAt.toISOString(),
+          endsAt: row.subscriptions[0].endsAt?.toISOString() ?? null,
+          notes: row.subscriptions[0].notes,
+        }
+      : null,
     owners: row.memberships.map((membership) => ({
       id: membership.user.id,
       name: membership.user.name,
@@ -226,6 +244,7 @@ export async function lookupOwnerByEmail(
       id: true,
       name: true,
       email: true,
+      isPlatformAdmin: true,
     },
   });
 
@@ -238,6 +257,7 @@ export async function lookupOwnerByEmail(
 export interface CreateBusinessDeps {
   prisma?: PrismaClient;
   hashPasswordFn?: (password: string) => Promise<string>;
+  creatorUserId?: string;
 }
 
 export async function createBusinessWithOwner(
@@ -273,8 +293,12 @@ export async function createBusinessWithOwner(
       id: true,
       name: true,
       email: true,
+      isPlatformAdmin: true,
     },
   });
+  if (existingUser?.isPlatformAdmin) {
+    throw new PlatformValidationError('A platform administrator cannot be assigned as a business owner.');
+  }
 
   let precomputedPasswordHash: string | null = null;
   if (!existingUser) {
@@ -316,8 +340,14 @@ export async function createBusinessWithOwner(
           id: true,
           name: true,
           email: true,
+          isPlatformAdmin: true,
         },
       });
+      if (ownerUser?.isPlatformAdmin) {
+        throw new PlatformValidationError(
+          'A platform administrator cannot be assigned as a business owner.'
+        );
+      }
 
       let createdNewAccount = false;
 
@@ -330,32 +360,42 @@ export async function createBusinessWithOwner(
         }
 
         const newUserId = randomUUID();
-        ownerUser = await tx.user.create({
+        const newOwnerUser = await tx.user.create({
           data: {
             id: newUserId,
             email: input.ownerEmail,
             name: input.ownerName.trim(),
             emailVerified: false,
             isPlatformAdmin: false,
+            ...(deps.creatorUserId ? { createdById: deps.creatorUserId } : {}),
           },
           select: {
             id: true,
             name: true,
             email: true,
+            isPlatformAdmin: true,
           },
         });
+        ownerUser = newOwnerUser;
 
         await tx.account.create({
           data: {
             id: randomUUID(),
-            accountId: ownerUser.id,
+            accountId: newOwnerUser.id,
             providerId: 'credential',
-            userId: ownerUser.id,
+            userId: newOwnerUser.id,
             password: precomputedPasswordHash,
           },
         });
 
         createdNewAccount = true;
+      }
+
+      if (!ownerUser) {
+        throw new PlatformConflictError(
+          'Owner account could not be resolved. Please retry.',
+          'ownerEmail'
+        );
       }
 
       const business = await tx.business.create({
@@ -382,6 +422,18 @@ export async function createBusinessWithOwner(
           createdAt: true,
         },
       });
+
+      if ('subscription' in tx && typeof tx.subscription?.create === 'function') {
+        await tx.subscription.create({
+          data: {
+            businessId: business.id,
+            planName: 'PILOT',
+            status: 'TRIAL',
+            startsAt: new Date(),
+            endsAt: null,
+          },
+        });
+      }
 
       await tx.businessMembership.create({
         data: {

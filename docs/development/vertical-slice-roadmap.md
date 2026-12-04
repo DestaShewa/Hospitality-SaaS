@@ -71,7 +71,7 @@ To keep foundation slices small, auditable, and cleanly testable:
 - **Tests:** Draft/hidden/suspended content never leaks; old slug redirects cleanly; Playwright mobile viewport + EN/አማ E2E.
 
 ### Slice 08 — Business-Level QR Generation & Export
-- **Scope:** `/dashboard/[businessId]/qr` generating `${APP_URL}/m/${slug}` QR with SVG/PNG download and print-ready table card.
+- **Scope:** `/dashboard/[businessId]/qr-code` generating `${APP_URL}/m/${slug}` QR with PNG download and print-ready output.
 - **Tests:** QR URL accuracy unit test; RBAC/tenant check.
 
 ---
@@ -79,27 +79,28 @@ To keep foundation slices small, auditable, and cleanly testable:
 ## Phase 3 — Feedback, Staff & Analytics
 
 ### Slice 09 — Anonymous Customer Feedback (`DEC-006`)
-- **Scope:** `Feedback` model (`rating 1..5`, plain-text `comment`), `POST /api/public/menus/[slug]/feedback` with `zod` + per-IP/slug rate limiting, `/m/[slug]` feedback drawer.
-- **Tests:** Rate-limit `429`, suspended business denial, plain-text XSS safety, Playwright submission E2E.
+- **Scope:** Private `Feedback` model (required plain-text `message`, optional rating), `POST /api/public/menus/[slug]/feedback` with `zod`, request-size limits, idempotency and per-IP/slug rate limiting, and bilingual form on `/m/[slug]`.
+- **Tests:** Anonymous submission, validation, active-business and tenant scoping, rate limits, idempotency, privacy, and English/Amharic UI.
 
 ### Slice 10 — Feedback Management Dashboard (`DEC-006`, `DEC-007`)
-- **Scope:** `/dashboard/[businessId]/feedback` list, status/rating filters, `NEW | REVIEWED | RESOLVED | ARCHIVED` updates (`OWNER`/`MANAGER`; read-only for `STAFF`).
-- **Tests:** Cross-tenant feedback IDOR test, Staff mutation denial (`403`).
+- **Scope:** `/dashboard/[businessId]/feedback` tenant-scoped list and counts, newest-first sorting, status filtering, `OPEN | IN_PROGRESS | RESOLVED` updates (`OWNER`/`MANAGER`; read-only for `STAFF`), and bounded pagination.
+- **Tests:** Cross-tenant feedback IDOR prevention, invalid status rejection, status filtering/sorting, and Staff mutation denial (`403`).
 
 ### Slice 11 — Staff Management & Tokenized Invitations (`DEC-007`, `DEC-008`, `DEC-014`)
-- **Scope:** `Invitation` model (7-day expiry, single-use SHA-256 `tokenHash`, email match, copyable link, no SMTP), `/dashboard/[businessId]/staff`, `/invite/[token]` acceptance, role updates, removals with last-`OWNER` protection + `AuditLog`.
-- **Tests:** Manager blocked from inviting/removing `MANAGER`/`OWNER`; expired/reused/wrong-email invite rejection; last-owner `409` guard.
+- **Scope:** `Invitation` model (7-day expiry, single-use SHA-256 `tokenHash`, email match, development-safe copyable link, no SMTP), `/dashboard/[businessId]/staff`, `/invite/[token]` acceptance, role updates, removals with last-`OWNER` protection, and `AuditLog`.
+- **Tests:** Manager blocked from inviting/removing `MANAGER`/`OWNER`, expired/reused/wrong-email invite rejection, pending invitation revocation, duplicate/existing-member rejection, and last-owner `409` protection.
 
 ### Slice 12 — Lightweight Daily Analytics (`DEC-007`, `DEC-009`)
-- **Scope:** `DailyBusinessMetric` daily menu views + feedback totals/rating summaries/trends at `/dashboard/[businessId]/analytics` (`STAFF` limited read-only view).
-- **Tests:** Tenant-scoped aggregation accuracy & RBAC tests.
+- **Scope:** `MenuVisit` records, privacy-conscious public-menu visit tracking, 7/30/90-day server aggregation, visit trends, feedback totals/status/rating summaries, and `/dashboard/[businessId]/analytics`.
+- **Tests:** Active-slug visit tracking, period validation, zero-day trend aggregation, feedback/rating aggregation, tenant isolation, and RBAC.
 
 ---
 
 ## Phase 4 — Hardening & Pilot Readiness
 
 ### Slice 13 — Account Settings & Password Rotation
-- **Scope:** Change own password (revoking other active sessions) and update own display name.
+- **Scope:** Manual `Subscription` lifecycle (`TRIAL | ACTIVE | PAST_DUE | CANCELED | EXPIRED`), platform-admin subscription and business suspension controls, and centralized active/public eligibility enforcement.
+- **Tests:** Date and plan validation, cancellation/renewal behavior, suspension/reactivation, PAST_DUE behavior, public/menu/feedback/tracking isolation, and platform-admin authorization.
 
 ### Slice 14 — Security Audit & Full E2E Regression
 - **Scope:** Cross-tenant IDOR sweep, CSRF/Origin checks, rate-limit audit, full Playwright E2E regression suite.

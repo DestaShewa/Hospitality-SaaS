@@ -32,7 +32,9 @@ export const createCategorySchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-export const updateCategorySchema = createCategorySchema.partial();
+export const updateCategorySchema = createCategorySchema.partial().extend({
+  isPublished: z.boolean().optional(),
+});
 
 export const reorderCategoriesSchema = z.object({
   items: z.array(

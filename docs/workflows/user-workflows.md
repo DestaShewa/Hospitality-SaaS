@@ -46,11 +46,11 @@
 - **Staff** (as well as Owner/Manager) toggles `isAvailable` ("In Stock" / "Sold Out") from `/dashboard/[businessId]/menu`.
 
 ### 3.3 QR Code Generation
-- Any active business member views `/dashboard/[businessId]/qr`, copies `${APP_URL}/m/${business.slug}`, downloads SVG/PNG, or opens the print view.
+- Any active business member views `/dashboard/[businessId]/qr-code`, copies `${APP_URL}/m/${business.slug}`, downloads the PNG, or opens the print view.
 
 ### 3.4 Feedback Management (`DEC-006`)
 - **Staff** views `/dashboard/[businessId]/feedback` in read-only mode.
-- **Owner / Manager** filters by status/rating and updates triage status (`NEW | REVIEWED | RESOLVED | ARCHIVED`) and internal notes.
+- **Owner / Manager** filters feedback by `OPEN | IN_PROGRESS | RESOLVED`, reviews details and ratings, and updates status. `STAFF` retains read-only access.
 
 ### 3.5 Staff & Invitations (`DEC-007`, `DEC-008`)
 - **Owner** invites `STAFF`, `MANAGER`, or `OWNER`; copies `/invite/[token]` link; revokes pending invites; changes roles; removes `STAFF`/`MANAGER`/`OWNER` (blocked if target is the sole remaining `OWNER`).
@@ -67,5 +67,5 @@
 
 1. Diner scans QR code → `/m/[slug]` (if `slug` is in `BusinessSlugHistory`, redirects to current `/m/[newSlug]`).
 2. If `Business.status !== 'ACTIVE'`, shows unavailable page without leaking menu drafts or business internals.
-3. Otherwise increments `DailyBusinessMetric.menuViewsCount` for `(businessId, today)` and renders published, visible categories/items with `EN` / `አማ` toggle (English fallback for missing Amharic) and "Unavailable" badges where `isAvailable === false`.
-4. Diner submits anonymous `1–5` rating + optional plain-text comment via `POST /api/public/menus/[slug]/feedback` (rate-limited, `zod`-validated).
+3. Otherwise records a privacy-conscious menu visit for the active business and renders published, visible categories/items with `EN` / `አማ` toggle (English fallback for missing Amharic) and "Unavailable" badges where `isAvailable === false`.
+4. Diner submits an anonymous required plain-text message and optional `1–5` rating via `POST /api/public/menus/[slug]/feedback` (rate-limited, `zod`-validated).

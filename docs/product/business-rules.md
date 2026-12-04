@@ -54,12 +54,12 @@
 
 - **Submission Rules:**
   - Unauthenticated (no customer accounts required), scoped strictly to resolved `ACTIVE` business.
-  - Required `rating`: integer `1–5`.
-  - Optional `comment`: plain-text only, trimmed, max 1,000 characters, no HTML rendering.
+  - Required `message`: plain-text only, trimmed, max 1,000 characters, no HTML rendering.
+  - Optional `rating`: integer `1–5`.
   - Server-side `zod` validation and per-IP + per-slug rate limiting.
-- **Private Management:** Feedback is visible only inside `/dashboard/[businessId]/feedback` (never published on `/m/[slug]`).
-- **Statuses:** `NEW`, `REVIEWED`, `RESOLVED`, `ARCHIVED`.
-- **Retention Policy (`FUT-002` — Deliberate Policy Required):** Automatic deletion rules are **not** defined in MVP. Businesses use `ARCHIVED` for triage, and any automated purge/retention schedule requires an explicit future policy decision.
+- **Privacy:** Feedback is never published on `/m/[slug]`; business feedback retrieval is deferred to Slice 10.
+- **Statuses:** `OPEN`, `IN_PROGRESS`, `RESOLVED`.
+- **Retention Policy (`FUT-002` — Deliberate Policy Required):** Automatic deletion rules are **not** defined in MVP. Feedback is preserved; status changes do not delete records.
 
 ---
 
@@ -78,5 +78,5 @@
 
 ## 7. Lightweight Analytics (`DEC-009`)
 
-- **Scope:** Daily aggregated `DailyBusinessMetric` (`(businessId, date)` unique) incrementing `menuViewsCount`, paired with live `Feedback` aggregations (feedback total, average `1–5` rating, rating distribution, basic multi-day trends).
+- **Scope:** Minimal `MenuVisit` events associated with the active business, aggregated by UTC day for 7/30/90-day reporting, paired with tenant-scoped `Feedback` totals, average `1–5` ratings, rating distribution, and status counts. Visits are deduplicated by the client once per slug per UTC day in session storage; no persistent tracking cookie, raw IP, or identity data is stored.
 - **Exclusion:** No per-visitor tracking IDs, cookies, or raw page-hit event warehouses.

@@ -64,18 +64,18 @@ export default async function BusinessDashboardPage({ params }: BusinessDashboar
     {
       title: 'QR Code Export',
       description: 'Generate high-resolution printable table QR codes linking directly to your public digital menu.',
-      href: `/dashboard/${businessId}/qr`,
+      href: `/dashboard/${businessId}/qr-code`,
       icon: QrCode,
       slice: 'Slice 08',
-      status: 'Coming in Slice 08',
+      status: 'Active',
     },
     {
       title: 'Customer Feedback',
-      description: 'Review anonymous diner ratings (1–5 stars) and comments with status triage.',
+      description: 'Review anonymous diner ratings and messages with status triage.',
       href: `/dashboard/${businessId}/feedback`,
       icon: MessageSquareText,
-      slice: 'Slice 09-10',
-      status: 'Coming in Slices 09–10',
+      slice: 'Slice 10',
+      status: 'Active',
     },
     {
       title: 'Staff Management',
@@ -83,7 +83,7 @@ export default async function BusinessDashboardPage({ params }: BusinessDashboar
       href: `/dashboard/${businessId}/staff`,
       icon: Users,
       slice: 'Slice 11',
-      status: 'Coming in Slice 11',
+      status: 'Active',
     },
     {
       title: 'Daily Analytics',
@@ -91,7 +91,7 @@ export default async function BusinessDashboardPage({ params }: BusinessDashboar
       href: `/dashboard/${businessId}/analytics`,
       icon: BarChart3,
       slice: 'Slice 12',
-      status: 'Coming in Slice 12',
+      status: 'Active',
     },
   ];
 

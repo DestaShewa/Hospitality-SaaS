@@ -132,3 +132,45 @@ body {
     @apply font-sans;
   }
 }
+
+@page {
+  margin: 0.5in;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .qr-print-panel,
+  .qr-print-panel * {
+    visibility: visible !important;
+  }
+
+  .qr-print-hide {
+    display: none !important;
+  }
+
+  .qr-print-panel {
+    position: absolute !important;
+    inset: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+    break-inside: avoid;
+  }
+
+  .qr-print-panel img {
+    width: 5in !important;
+    height: 5in !important;
+    max-width: 100% !important;
+    object-fit: contain !important;
+    print-color-adjust: exact;
+  }
+}

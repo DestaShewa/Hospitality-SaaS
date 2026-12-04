@@ -158,6 +158,16 @@ export interface PlatformBusinessSummary {
 export interface PlatformBusinessDetail extends PlatformBusinessSummary {
   descriptionEn: string | null;
   updatedAt: string;
+  suspendedAt: string | null;
+  suspensionReason: string | null;
+  subscription: {
+    id: string;
+    planName: string;
+    status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'EXPIRED';
+    startsAt: string;
+    endsAt: string | null;
+    notes: string | null;
+  } | null;
 }
 
 export interface PlatformOverviewData {

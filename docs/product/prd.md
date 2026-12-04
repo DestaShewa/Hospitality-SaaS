@@ -13,7 +13,7 @@ Hospitality businesses in Ethiopia—especially independent restaurants and caf�
 A multi-tenant Hospitality SaaS platform that enables restaurants and cafés to:
 1. Manage and publish bilingual (**English & Amharic**) digital menus with explicit draft/published and availability controls.
 2. Share menus via a **business-level QR code** resolving to `/m/[slug]` with QR continuity across controlled slug changes.
-3. Collect **anonymous customer feedback** (`1–5` rating + plain-text comment) without diner accounts.
+3. Collect **anonymous customer feedback** (required plain-text message + optional `1–5` rating) without diner accounts.
 4. Manage feedback, staff memberships/invitations, business profiles, and lightweight daily analytics inside a route-scoped **business dashboard** (`/dashboard/[businessId]/...`).
 5. Operate under Platform Admin-provisioned onboarding, manual subscription tracking, and operational status governance.
 
@@ -39,8 +39,8 @@ A multi-tenant Hospitality SaaS platform that enables restaurants and cafés to:
 5. Menu category & menu item management with explicit publishing/visibility (`DEC-013`) and optional images (`DEC-012`).
 6. Public bilingual digital menu (`/m/[slug]`) with English required, Amharic optional + English fallback (`DEC-005`).
 7. Business-level QR code generation & export.
-8. Anonymous customer feedback (`1–5` rating, plain text) & private feedback triage (`NEW | REVIEWED | RESOLVED | ARCHIVED`, `DEC-006`).
+8. Anonymous customer feedback (required message, optional `1–5` rating) and private feedback triage (`OPEN | IN_PROGRESS | RESOLVED`, `DEC-006`).
 9. Staff & Manager management with 7-day single-use hashed copyable invitations (`DEC-008`).
-10. Lightweight daily aggregated analytics (`DailyBusinessMetric`, `DEC-009`).
+10. Lightweight 7/30/90-day menu visit and feedback analytics (`DEC-009`).
 11. Manual subscription tracking & separate operational business status (`DEC-004`).
 12. Lightweight `AuditLog` for sensitive operations (`DEC-014`).

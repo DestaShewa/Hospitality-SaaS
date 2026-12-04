@@ -213,6 +213,7 @@ export async function updateMenuItem(
         ...(input.price !== undefined ? { price: input.price } : {}),
         ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
         ...(input.isAvailable !== undefined ? { isAvailable: input.isAvailable } : {}),
+        ...(input.isPublished !== undefined ? { isPublished: input.isPublished } : {}),
       },
       include: {
         category: {
