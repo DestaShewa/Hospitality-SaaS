@@ -4,7 +4,7 @@ import { getServerEnv } from '@/lib/env';
 
 const developmentAppUrl = 'http://127.0.0.1:3000';
 
-export function getPublicMenuUrl(slug: string, appUrl: string): string {
+export function getPublicMenuUrl(slug: string, appUrl: string, menuSlug?: string): string {
   if (!slug.trim()) {
     throw new Error('A business slug is required to create a public menu URL.');
   }
@@ -14,10 +14,11 @@ export function getPublicMenuUrl(slug: string, appUrl: string): string {
     throw new Error('APP_URL must use HTTP or HTTPS to generate a public menu URL.');
   }
 
-  return new URL(`/m/${encodeURIComponent(slug)}`, parsedAppUrl.origin).toString();
+  const menuPath = menuSlug ? `/${encodeURIComponent(menuSlug)}` : '';
+  return new URL(`/m/${encodeURIComponent(slug)}${menuPath}`, parsedAppUrl.origin).toString();
 }
 
-export function getConfiguredPublicMenuUrl(slug: string): string {
+export function getConfiguredPublicMenuUrl(slug: string, menuSlug?: string): string {
   const env = getServerEnv();
   const appUrl =
     env.APP_URL ??
@@ -28,7 +29,7 @@ export function getConfiguredPublicMenuUrl(slug: string): string {
     throw new Error('APP_URL must be configured to generate public menu QR codes in production.');
   }
 
-  return getPublicMenuUrl(slug, appUrl);
+  return getPublicMenuUrl(slug, appUrl, menuSlug);
 }
 
 export async function generatePublicMenuQrPng(publicMenuUrl: string): Promise<Buffer> {
@@ -44,12 +45,15 @@ export async function generatePublicMenuQrPng(publicMenuUrl: string): Promise<Bu
   });
 }
 
-export function getQrDownloadFilename(slug: string): string {
+export function getQrDownloadFilename(slug: string, menuSlug?: string): string {
   const safeSlug =
     slug
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'menu';
 
-  return `${safeSlug}-menu-qr.png`;
+  const safeMenuSlug = menuSlug
+    ? `-${menuSlug.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')}`
+    : '';
+  return `${safeSlug}${safeMenuSlug}-menu-qr.png`;
 }

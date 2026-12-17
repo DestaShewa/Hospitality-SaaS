@@ -16,6 +16,15 @@ describe('QR service', () => {
     );
   });
 
+  it('creates menu-specific links and distinct QR download names', () => {
+    expect(
+      getPublicMenuUrl('addis-cafe', 'https://hospitality.example', 'pool-bar-main')
+    ).toBe('https://hospitality.example/m/addis-cafe/pool-bar-main');
+    expect(getQrDownloadFilename('addis-cafe', 'pool-bar-main')).toBe(
+      'addis-cafe-pool-bar-main-menu-qr.png'
+    );
+  });
+
   it('encodes the slug as one URL path segment', () => {
     expect(getPublicMenuUrl('addis cafe', 'https://hospitality.example')).toBe(
       'https://hospitality.example/m/addis%20cafe'

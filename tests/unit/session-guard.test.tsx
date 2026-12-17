@@ -101,7 +101,7 @@ describe('Server session guards and logout flow', () => {
         isPlatformAdmin: false,
       },
     });
-    findUserMock.mockResolvedValue({ disabledAt: null });
+    findUserMock.mockResolvedValue({ disabledAt: null, deletedAt: null });
 
     const result = await requireAuthenticatedUser(
       new Headers({ cookie: 'better-auth.session_token=signed-cookie-value' })

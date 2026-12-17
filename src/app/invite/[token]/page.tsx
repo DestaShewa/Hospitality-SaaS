@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { getCurrentSession } from '@/modules/auth/session';
 import { AcceptInvitation } from '@/components/staff/accept-invitation';
-import { RegisterInvitedUser } from '@/components/staff/register-invited-user';
 
 export const metadata: Metadata = {
   title: 'Accept Invitation | Hospitality SaaS',
@@ -14,14 +14,12 @@ export default async function InvitationPage({
 }) {
   const { token } = await params;
   const session = await getCurrentSession();
-
+  if (!session) {
+    redirect(`/login?next=${encodeURIComponent(`/invite/${token}`)}`);
+  }
   return (
     <main className="mx-auto flex min-h-screen max-w-lg items-center px-4 py-12">
-      {session ? (
-        <AcceptInvitation token={token} />
-      ) : (
-        <RegisterInvitedUser token={token} />
-      )}
+      <AcceptInvitation token={token} />
     </main>
   );
 }

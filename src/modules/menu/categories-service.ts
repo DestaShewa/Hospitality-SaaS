@@ -26,12 +26,28 @@ export class CategoryNotFoundError extends Error {
   }
 }
 
-export async function listBusinessCategories(businessId: string, includeArchived = false) {
+export class CategoryMenuMismatchError extends Error {
+  readonly statusCode = 400;
+  constructor(message = 'Selected menu does not belong to this business') {
+    super(message);
+    this.name = 'CategoryMenuMismatchError';
+  }
+}
+
+export async function listBusinessCategories(
+  businessId: string,
+  includeArchived = false,
+  menuId?: string
+) {
   const prisma = getPrismaClient();
   return prisma.menuCategory.findMany({
     where: {
       businessId,
+      ...(menuId ? { menuId } : {}),
       ...(includeArchived ? {} : { archivedAt: null }),
+    },
+    include: {
+      menu: { select: { nameEn: true, currency: true } },
     },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
   });
@@ -40,19 +56,27 @@ export async function listBusinessCategories(businessId: string, includeArchived
 export async function createCategory(
   businessId: string,
   userId: string,
-  userRole: string,
+  _userRole: string,
   input: CreateCategoryInput
 ) {
-  if (userRole === 'STAFF') {
-    throw new CategoryForbiddenError('Staff members cannot create or modify menu categories.');
-  }
-
   const prisma = getPrismaClient();
+  const menu = input.menuId
+    ? await prisma.menu.findFirst({
+        where: { id: input.menuId, businessId },
+        select: { id: true },
+      })
+    : await prisma.menu.findFirst({
+        where: { businessId, isDefault: true },
+        select: { id: true },
+      });
+
+  if (!menu) throw new CategoryMenuMismatchError();
 
   // Check duplicate nameEn within active categories of the business
   const existing = await prisma.menuCategory.findFirst({
     where: {
       businessId,
+      menuId: menu.id,
       archivedAt: null,
       nameEn: {
         equals: input.nameEn,
@@ -67,7 +91,7 @@ export async function createCategory(
 
   // Determine next sortOrder
   const maxSort = await prisma.menuCategory.aggregate({
-    where: { businessId, archivedAt: null },
+    where: { businessId, menuId: menu.id, archivedAt: null },
     _max: { sortOrder: true },
   });
   const nextSortOrder = (maxSort._max.sortOrder ?? -1) + 1;
@@ -76,6 +100,7 @@ export async function createCategory(
     const category = await tx.menuCategory.create({
       data: {
         businessId,
+        menuId: menu.id,
         nameEn: input.nameEn,
         nameAm: input.nameAm,
         descriptionEn: input.descriptionEn,
@@ -104,13 +129,9 @@ export async function updateCategory(
   businessId: string,
   categoryId: string,
   userId: string,
-  userRole: string,
+  _userRole: string,
   input: UpdateCategoryInput
 ) {
-  if (userRole === 'STAFF') {
-    throw new CategoryForbiddenError('Staff members cannot create or modify menu categories.');
-  }
-
   const prisma = getPrismaClient();
   const category = await prisma.menuCategory.findFirst({
     where: { id: categoryId, businessId },
@@ -124,6 +145,7 @@ export async function updateCategory(
     const existing = await prisma.menuCategory.findFirst({
       where: {
         businessId,
+        menuId: category.menuId,
         archivedAt: null,
         id: { not: categoryId },
         nameEn: {
@@ -169,13 +191,10 @@ export async function updateCategory(
 export async function reorderCategories(
   businessId: string,
   userId: string,
-  userRole: string,
-  items: ReorderCategoriesInput['items']
+  _userRole: string,
+  items: ReorderCategoriesInput['items'],
+  menuId?: string
 ) {
-  if (userRole === 'STAFF') {
-    throw new CategoryForbiddenError('Staff members cannot reorder menu categories.');
-  }
-
   const prisma = getPrismaClient();
 
   // Verify all categories belong to the business
@@ -184,6 +203,7 @@ export async function reorderCategories(
     where: {
       id: { in: categoryIds },
       businessId,
+      ...(menuId ? { menuId } : {}),
     },
     select: { id: true },
   });
@@ -211,7 +231,7 @@ export async function reorderCategories(
       },
     });
 
-    return listBusinessCategories(businessId, false);
+    return listBusinessCategories(businessId, false, menuId);
   });
 }
 
@@ -219,12 +239,8 @@ export async function archiveCategory(
   businessId: string,
   categoryId: string,
   userId: string,
-  userRole: string
+  _userRole: string
 ) {
-  if (userRole === 'STAFF') {
-    throw new CategoryForbiddenError('Staff members cannot archive menu categories.');
-  }
-
   const prisma = getPrismaClient();
   const category = await prisma.menuCategory.findFirst({
     where: { id: categoryId, businessId },

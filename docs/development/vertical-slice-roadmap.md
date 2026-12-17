@@ -99,11 +99,11 @@ To keep foundation slices small, auditable, and cleanly testable:
 ## Phase 4 — Hardening & Pilot Readiness
 
 ### Slice 13 — Account Settings & Password Rotation
-- **Scope:** Manual `Subscription` lifecycle (`TRIAL | ACTIVE | PAST_DUE | CANCELED | EXPIRED`), platform-admin subscription and business suspension controls, and centralized active/public eligibility enforcement.
-- **Tests:** Date and plan validation, cancellation/renewal behavior, suspension/reactivation, PAST_DUE behavior, public/menu/feedback/tracking isolation, and platform-admin authorization.
+- **Scope:** Self-service account security page and current-password-verified rotation that revokes other sessions; manual `Subscription` lifecycle (`TRIAL | ACTIVE | PAST_DUE | CANCELED | EXPIRED`), platform-admin subscription and business suspension controls, and centralized active/public eligibility enforcement.
+- **Tests:** Password-change validation and session revocation; date and plan validation; cancellation/renewal behavior; suspension/reactivation; PAST_DUE behavior; public/menu/feedback/request/tracking isolation; and platform-admin authorization.
 
 ### Slice 14 — Security Audit & Full E2E Regression
-- **Scope:** Cross-tenant IDOR sweep, CSRF/Origin checks, rate-limit audit, full Playwright E2E regression suite.
+- **Scope:** Cross-tenant IDOR sweep, CSRF/Origin checks, readiness and rate-limit audit, and full Playwright E2E regression suite including account security and public guest-request flows.
 
 ### Slice 15 — Pilot Launch Preparation
-- **Scope:** Production deployment checklist, pilot seed script, backup/restore runbook, aligned with [Pilot Plan](../pilot/pilot-validation-plan.md).
+- **Scope:** Production deployment checklist, guarded non-production pilot seed script, backup/restore runbook, and explicit pilot boundaries aligned with [Pilot Plan](../pilot/pilot-validation-plan.md).

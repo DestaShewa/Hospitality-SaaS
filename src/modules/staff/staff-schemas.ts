@@ -1,13 +1,15 @@
 import { z } from 'zod';
 
-export const createInvitationSchema = z.object({
+export const createBusinessAccountSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters.').max(120),
   email: z
     .string()
     .trim()
     .email('Please enter a valid email address.')
     .max(254)
     .transform((value) => value.toLowerCase()),
-  role: z.enum(['STAFF', 'MANAGER', 'OWNER']),
+  password: z.string().min(8, 'Password must be at least 8 characters.').max(128),
+  role: z.enum(['STAFF', 'MANAGER']),
 }).strict();
 
 export const changeMembershipRoleSchema = z.object({
@@ -18,10 +20,5 @@ export const updateMembershipSchema = z.object({
   displayName: z.string().trim().min(2, 'Display name must be at least 2 characters.').max(120),
 }).strict();
 
-export const registerInvitedUserSchema = z.object({
-  name: z.string().trim().min(2, 'Name must be at least 2 characters.').max(120),
-  password: z.string().min(8, 'Password must be at least 8 characters.').max(128),
-}).strict();
-
-export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
+export type CreateBusinessAccountInput = z.infer<typeof createBusinessAccountSchema>;
 export type UpdateMembershipInput = z.infer<typeof updateMembershipSchema>;

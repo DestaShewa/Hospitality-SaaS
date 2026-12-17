@@ -6,6 +6,38 @@ import type {
   ReorderMenuItemsInput,
 } from './items-schemas';
 
+function includeOptionGroups() {
+  return {
+    optionGroups: {
+      include: { options: { orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }] } },
+      orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
+    },
+  };
+}
+
+function optionGroupsCreateData(
+  groups: NonNullable<CreateMenuItemInput['optionGroups']> | undefined
+) {
+  return (groups ?? []).map((group, groupIndex) => ({
+    nameEn: group.nameEn,
+    nameAm: group.nameAm,
+    selection: group.selection,
+    isRequired: group.isRequired,
+    minSelections: group.minSelections,
+    maxSelections: group.maxSelections,
+    sortOrder: groupIndex,
+    options: {
+      create: group.options.map((option, optionIndex) => ({
+        nameEn: option.nameEn,
+        nameAm: option.nameAm,
+        priceDelta: option.priceDelta,
+        isAvailable: option.isAvailable,
+        sortOrder: optionIndex,
+      })),
+    },
+  }));
+}
+
 export class MenuItemForbiddenError extends Error {
   readonly statusCode = 403;
   constructor(message = 'You do not have permission to manage menu items') {
@@ -42,12 +74,16 @@ export async function listBusinessMenuItems(
       ...(options?.includeArchived ? {} : { archivedAt: null }),
     },
     include: {
+      ...includeOptionGroups(),
       category: {
         select: {
           id: true,
           nameEn: true,
           nameAm: true,
           sortOrder: true,
+          menu: {
+            select: { nameEn: true },
+          },
         },
       },
     },
@@ -67,11 +103,13 @@ export async function getMenuItem(businessId: string, itemId: string) {
       businessId,
     },
     include: {
+      ...includeOptionGroups(),
       category: {
         select: {
           id: true,
           nameEn: true,
           nameAm: true,
+          menu: { select: { nameEn: true } },
         },
       },
     },
@@ -81,13 +119,9 @@ export async function getMenuItem(businessId: string, itemId: string) {
 export async function createMenuItem(
   businessId: string,
   userId: string,
-  userRole: string,
+  _userRole: string,
   input: CreateMenuItemInput
 ) {
-  if (userRole === 'STAFF') {
-    throw new MenuItemForbiddenError('Staff members cannot create menu items.');
-  }
-
   const prisma = getPrismaClient();
 
   // Verify category belongs to current business and is active/non-archived
@@ -96,6 +130,10 @@ export async function createMenuItem(
       id: input.categoryId,
       businessId,
       archivedAt: null,
+    },
+    select: {
+      id: true,
+      menu: { select: { currency: true } },
     },
   });
 
@@ -123,18 +161,31 @@ export async function createMenuItem(
         nameAm: input.nameAm,
         descriptionEn: input.descriptionEn,
         descriptionAm: input.descriptionAm,
+        ingredientsEn: input.ingredientsEn,
+        ingredientsAm: input.ingredientsAm,
         price: input.price,
-        currency: 'ETB',
+        currency: category.menu.currency,
         imageUrl: input.imageUrl,
+        dietaryTags: input.dietaryTags,
+        allergens: input.allergens,
+        isChefRecommended: input.isChefRecommended,
+        specialLabelEn: input.specialLabelEn,
+        specialLabelAm: input.specialLabelAm,
+        specialPrice: input.specialPrice ?? null,
+        availableFrom: input.availableFrom ? new Date(input.availableFrom) : null,
+        availableUntil: input.availableUntil ? new Date(input.availableUntil) : null,
         isAvailable: input.isAvailable ?? true,
         sortOrder: nextSortOrder,
+        optionGroups: { create: optionGroupsCreateData(input.optionGroups) },
       },
       include: {
+        ...includeOptionGroups(),
         category: {
           select: {
             id: true,
             nameEn: true,
             nameAm: true,
+            menu: { select: { nameEn: true } },
           },
         },
       },
@@ -163,7 +214,7 @@ export async function updateMenuItem(
   businessId: string,
   itemId: string,
   userId: string,
-  userRole: string,
+  _userRole: string,
   input: UpdateMenuItemInput
 ) {
   const prisma = getPrismaClient();
@@ -175,18 +226,8 @@ export async function updateMenuItem(
     throw new MenuItemNotFoundError();
   }
 
-  // Staff can only toggle availability; other changes require OWNER or MANAGER
-  if (userRole === 'STAFF') {
-    const modifiedKeys = Object.keys(input).filter(
-      (k) => input[k as keyof UpdateMenuItemInput] !== undefined
-    );
-    const hasNonAvailabilityKeys = modifiedKeys.some((k) => k !== 'isAvailable');
-    if (hasNonAvailabilityKeys) {
-      throw new MenuItemForbiddenError('Staff members can only toggle item availability.');
-    }
-  }
-
   // If changing category, verify target category belongs to business and is active
+  let targetCurrency: string | undefined;
   if (input.categoryId && input.categoryId !== currentItem.categoryId) {
     const targetCategory = await prisma.menuCategory.findFirst({
       where: {
@@ -194,28 +235,77 @@ export async function updateMenuItem(
         businessId,
         archivedAt: null,
       },
+      select: {
+        id: true,
+        menu: { select: { currency: true } },
+      },
     });
 
     if (!targetCategory) {
       throw new MenuItemCategoryMismatchError();
     }
+    targetCurrency = targetCategory.menu.currency;
+  }
+
+  const { optionGroups, ...itemInput } = input;
+  const nextAvailableFrom = input.availableFrom === undefined
+    ? currentItem.availableFrom
+    : input.availableFrom === null ? null : new Date(input.availableFrom);
+  const nextAvailableUntil = input.availableUntil === undefined
+    ? currentItem.availableUntil
+    : input.availableUntil === null ? null : new Date(input.availableUntil);
+  if (
+    nextAvailableFrom &&
+    nextAvailableUntil &&
+    nextAvailableFrom.getTime() >= nextAvailableUntil.getTime()
+  ) {
+    throw new Error('The end time must be after the start time.');
+  }
+  const nextPrice = input.price === undefined ? Number(currentItem.price) : Number(input.price);
+  const nextSpecialPrice = input.specialPrice === undefined
+    ? currentItem.specialPrice
+    : input.specialPrice;
+  if (nextSpecialPrice !== null && nextSpecialPrice !== undefined && Number(nextSpecialPrice) > nextPrice) {
+    throw new Error('A special price cannot be higher than the regular price.');
   }
 
   return prisma.$transaction(async (tx) => {
+    if (optionGroups !== undefined) {
+      await tx.menuItemOptionGroup.deleteMany({ where: { menuItemId: itemId } });
+    }
     const updated = await tx.menuItem.update({
       where: { id: itemId },
       data: {
-        ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
-        ...(input.nameEn !== undefined ? { nameEn: input.nameEn } : {}),
-        ...(input.nameAm !== undefined ? { nameAm: input.nameAm } : {}),
-        ...(input.descriptionEn !== undefined ? { descriptionEn: input.descriptionEn } : {}),
-        ...(input.descriptionAm !== undefined ? { descriptionAm: input.descriptionAm } : {}),
-        ...(input.price !== undefined ? { price: input.price } : {}),
-        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
-        ...(input.isAvailable !== undefined ? { isAvailable: input.isAvailable } : {}),
-        ...(input.isPublished !== undefined ? { isPublished: input.isPublished } : {}),
+        ...(itemInput.categoryId !== undefined ? { categoryId: itemInput.categoryId } : {}),
+        ...(itemInput.nameEn !== undefined ? { nameEn: itemInput.nameEn } : {}),
+        ...(itemInput.nameAm !== undefined ? { nameAm: itemInput.nameAm } : {}),
+        ...(itemInput.descriptionEn !== undefined ? { descriptionEn: itemInput.descriptionEn } : {}),
+        ...(itemInput.descriptionAm !== undefined ? { descriptionAm: itemInput.descriptionAm } : {}),
+        ...(itemInput.ingredientsEn !== undefined ? { ingredientsEn: itemInput.ingredientsEn } : {}),
+        ...(itemInput.ingredientsAm !== undefined ? { ingredientsAm: itemInput.ingredientsAm } : {}),
+        ...(itemInput.dietaryTags !== undefined ? { dietaryTags: itemInput.dietaryTags } : {}),
+        ...(itemInput.allergens !== undefined ? { allergens: itemInput.allergens } : {}),
+        ...(itemInput.isChefRecommended !== undefined ? { isChefRecommended: itemInput.isChefRecommended } : {}),
+        ...(itemInput.specialLabelEn !== undefined ? { specialLabelEn: itemInput.specialLabelEn } : {}),
+        ...(itemInput.specialLabelAm !== undefined ? { specialLabelAm: itemInput.specialLabelAm } : {}),
+        ...(itemInput.specialPrice !== undefined ? { specialPrice: itemInput.specialPrice } : {}),
+        ...(itemInput.availableFrom !== undefined ? {
+          availableFrom: itemInput.availableFrom ? new Date(itemInput.availableFrom) : null,
+        } : {}),
+        ...(itemInput.availableUntil !== undefined ? {
+          availableUntil: itemInput.availableUntil ? new Date(itemInput.availableUntil) : null,
+        } : {}),
+        ...(itemInput.price !== undefined ? { price: itemInput.price } : {}),
+        ...(targetCurrency ? { currency: targetCurrency } : {}),
+        ...(itemInput.imageUrl !== undefined ? { imageUrl: itemInput.imageUrl } : {}),
+        ...(itemInput.isAvailable !== undefined ? { isAvailable: itemInput.isAvailable } : {}),
+        ...(itemInput.isPublished !== undefined ? { isPublished: itemInput.isPublished } : {}),
+        ...(optionGroups !== undefined
+          ? { optionGroups: { create: optionGroupsCreateData(optionGroups) } }
+          : {}),
       },
       include: {
+        ...includeOptionGroups(),
         category: {
           select: {
             id: true,
@@ -283,13 +373,9 @@ export async function reorderMenuItems(
   businessId: string,
   categoryId: string,
   userId: string,
-  userRole: string,
+  _userRole: string,
   items: ReorderMenuItemsInput['items']
 ) {
-  if (userRole === 'STAFF') {
-    throw new MenuItemForbiddenError('Staff members cannot reorder menu items.');
-  }
-
   const prisma = getPrismaClient();
 
   // Verify category belongs to business
@@ -344,12 +430,8 @@ export async function archiveMenuItem(
   businessId: string,
   itemId: string,
   userId: string,
-  userRole: string
+  _userRole: string
 ) {
-  if (userRole === 'STAFF') {
-    throw new MenuItemForbiddenError('Staff members cannot archive menu items.');
-  }
-
   const prisma = getPrismaClient();
   const item = await prisma.menuItem.findFirst({
     where: { id: itemId, businessId },

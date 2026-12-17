@@ -6,13 +6,17 @@ const {
   generatePublicMenuQrPngMock,
   getConfiguredPublicMenuUrlMock,
   getQrDownloadFilenameMock,
+  menuFindFirstMock,
 } = vi.hoisted(() => ({
   requireAuthenticatedUserMock: vi.fn(),
   requireBusinessContextMock: vi.fn(),
   generatePublicMenuQrPngMock: vi.fn(),
   getConfiguredPublicMenuUrlMock: vi.fn(),
   getQrDownloadFilenameMock: vi.fn(),
+  menuFindFirstMock: vi.fn(),
 }));
+
+vi.mock('server-only', () => ({}));
 
 vi.mock('@/modules/auth/session', () => ({
   requireAuthenticatedUser: requireAuthenticatedUserMock,
@@ -26,6 +30,10 @@ vi.mock('@/modules/qr/service', () => ({
   generatePublicMenuQrPng: generatePublicMenuQrPngMock,
   getConfiguredPublicMenuUrl: getConfiguredPublicMenuUrlMock,
   getQrDownloadFilename: getQrDownloadFilenameMock,
+}));
+
+vi.mock('@/lib/db/prisma', () => ({
+  getPrismaClient: () => ({ menu: { findFirst: menuFindFirstMock } }),
 }));
 
 import { GET } from '@/app/api/dashboard/[businessId]/qr/route';
@@ -45,6 +53,7 @@ describe('Business QR API route', () => {
       'https://hospitality.example/m/addis-cafe'
     );
     getQrDownloadFilenameMock.mockReset().mockReturnValue('addis-cafe-menu-qr.png');
+    menuFindFirstMock.mockReset();
   });
 
   it('requires a session and membership, then returns an inline QR image', async () => {
@@ -74,6 +83,49 @@ describe('Business QR API route', () => {
     expect(response.headers.get('content-disposition')).toBe(
       'attachment; filename="addis-cafe-menu-qr.png"'
     );
+  });
+
+  it('generates a menu-specific QR only for a menu in the authorized business', async () => {
+    menuFindFirstMock.mockResolvedValue({ slug: 'addis-cafe-breakfast' });
+    getConfiguredPublicMenuUrlMock.mockReturnValue(
+      'https://hospitality.example/m/addis-cafe/addis-cafe-breakfast'
+    );
+    getQrDownloadFilenameMock.mockReturnValue('addis-cafe-addis-cafe-breakfast-qr.png');
+
+    const response = await GET(
+      new Request(
+        `https://hospitality.example/api/dashboard/${businessId}/qr?menuId=33333333-3333-4333-8333-333333333333`
+      ),
+      params
+    );
+
+    expect(menuFindFirstMock).toHaveBeenCalledWith({
+      where: {
+        id: '33333333-3333-4333-8333-333333333333',
+        businessId,
+        isActive: true,
+      },
+      select: { slug: true },
+    });
+    expect(getConfiguredPublicMenuUrlMock).toHaveBeenCalledWith(
+      'addis-cafe',
+      'addis-cafe-breakfast'
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it('does not generate a QR for a menu outside the business', async () => {
+    menuFindFirstMock.mockResolvedValue(null);
+
+    const response = await GET(
+      new Request(
+        `https://hospitality.example/api/dashboard/${businessId}/qr?menuId=33333333-3333-4333-8333-333333333333`
+      ),
+      params
+    );
+
+    expect(response.status).toBe(404);
+    expect(generatePublicMenuQrPngMock).not.toHaveBeenCalled();
   });
 
   it('does not authorize QR generation when the user has no session', async () => {

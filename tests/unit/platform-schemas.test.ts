@@ -34,6 +34,7 @@ describe('Platform admin schemas & slug normalization', () => {
     const parsed = createBusinessWithOwnerSchema.parse({
       nameEn: '  Yod Abyssinia  ',
       nameAm: '   ',
+      businessType: ' Restaurant ',
       slug: 'Yod_Abyssinia',
       descriptionEn: '',
       phone: ' +251 11 661 2985 ',
@@ -46,6 +47,7 @@ describe('Platform admin schemas & slug normalization', () => {
     });
 
     expect(parsed.nameEn).toBe('Yod Abyssinia');
+    expect(parsed.businessType).toBe('Restaurant');
     expect(parsed.nameAm).toBeNull();
     expect(parsed.descriptionEn).toBeNull();
     expect(parsed.slug).toBe('yod-abyssinia');
@@ -53,6 +55,32 @@ describe('Platform admin schemas & slug normalization', () => {
     expect(parsed.addressEn).toBe('Bole, Addis Ababa');
     expect(parsed.ownerEmail).toBe('owner@yodabyssinia.et');
     expect(parsed.ownerName).toBe('Selamawit Tadesse');
+  });
+
+  it('validates branding fields without accepting unsafe logo protocols or invalid colors', () => {
+    const base = {
+      nameEn: 'Brand Cafe',
+      businessType: 'Cafe',
+      slug: 'brand-cafe',
+      ownerEmail: 'owner@brand.test',
+      ownerName: 'Owner Name',
+      ownerPassword: 'StrongPass123!',
+    };
+    expect(createBusinessWithOwnerSchema.safeParse({
+      ...base,
+      logoUrl: 'https://example.test/logo.png',
+      brandPrimaryColor: '#123ABC',
+      brandFont: 'SERIF',
+      slogan: 'Coffee, made well',
+    }).success).toBe(true);
+    expect(createBusinessWithOwnerSchema.safeParse({
+      ...base,
+      logoUrl: 'javascript:alert(1)',
+    }).success).toBe(false);
+    expect(createBusinessWithOwnerSchema.safeParse({
+      ...base,
+      brandPrimaryColor: 'red',
+    }).success).toBe(false);
   });
 
   it('validates UUID identifiers safely before querying PostgreSQL', () => {

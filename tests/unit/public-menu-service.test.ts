@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const businessFindFirstMock = vi.fn();
 const historyFindUniqueMock = vi.fn();
 const categoryFindManyMock = vi.fn();
+const menuFindManyMock = vi.fn();
 
 vi.mock('server-only', () => ({}));
 
@@ -11,6 +12,7 @@ vi.mock('@/lib/db/prisma', () => ({
     business: { findFirst: businessFindFirstMock },
     businessSlugHistory: { findUnique: historyFindUniqueMock },
     menuCategory: { findMany: categoryFindManyMock },
+    menu: { findMany: menuFindManyMock },
   }),
 }));
 
@@ -28,12 +30,22 @@ describe('Public menu service', () => {
     email: 'hello@example.com',
     whatsapp: null,
     website: 'https://example.com',
+    facebookUrl: null,
+    instagramUrl: null,
+    tiktokUrl: null,
     addressEn: 'Bole Road',
     addressAm: null,
     city: 'Addis Ababa',
     country: 'Ethiopia',
     openingHoursText: 'Daily',
+    timeZone: 'Africa/Addis_Ababa',
     logoUrl: null,
+    coverImageUrl: null,
+    slogan: 'Coffee, made well',
+    brandPrimaryColor: '#183D32',
+    brandSecondaryColor: '#F7F5EF',
+    brandAccentColor: '#FDE68A',
+    brandFont: 'SANS',
     defaultLocale: 'EN',
   };
 
@@ -41,6 +53,7 @@ describe('Public menu service', () => {
     businessFindFirstMock.mockReset();
     historyFindUniqueMock.mockReset();
     categoryFindManyMock.mockReset();
+    menuFindManyMock.mockReset();
   });
 
   it('rejects malformed or reserved slugs before querying the database', async () => {
@@ -53,6 +66,18 @@ describe('Public menu service', () => {
 
   it('scopes an active business menu to published, visible, non-archived records', async () => {
     businessFindFirstMock.mockResolvedValue(business);
+    menuFindManyMock.mockResolvedValue([
+      {
+        id: 'menu-1',
+        slug: 'main',
+        nameEn: 'Main Menu',
+        nameAm: null,
+        type: 'GENERAL',
+        currency: 'ETB',
+        isDefault: true,
+        availability: [],
+      },
+    ]);
     categoryFindManyMock.mockResolvedValue([
       {
         nameEn: 'Coffee',
@@ -61,6 +86,7 @@ describe('Public menu service', () => {
         descriptionAm: null,
         items: [
           {
+            id: 'item-1',
             nameEn: 'Macchiato',
             nameAm: 'ማኪያቶ',
             descriptionEn: 'Ethiopian classic',
@@ -69,6 +95,17 @@ describe('Public menu service', () => {
             currency: 'ETB',
             imageUrl: null,
             isAvailable: false,
+            ingredientsEn: null,
+            ingredientsAm: null,
+            dietaryTags: [],
+            allergens: [],
+            isChefRecommended: false,
+            specialLabelEn: null,
+            specialLabelAm: null,
+            specialPrice: null,
+            availableFrom: null,
+            availableUntil: null,
+            optionGroups: [],
           },
         ],
       },
@@ -88,6 +125,7 @@ describe('Public menu service', () => {
     expect(categoryFindManyMock).toHaveBeenCalledWith({
       where: {
         businessId: 'business-internal-id',
+        menuId: 'menu-1',
         isActive: true,
         isPublished: true,
         isVisible: true,
@@ -120,14 +158,44 @@ describe('Public menu service', () => {
           email: 'hello@example.com',
           whatsapp: null,
           website: 'https://example.com',
+          facebookUrl: null,
+          instagramUrl: null,
+          tiktokUrl: null,
           addressEn: 'Bole Road',
           addressAm: null,
           city: 'Addis Ababa',
           country: 'Ethiopia',
           openingHoursText: 'Daily',
+          timeZone: 'Africa/Addis_Ababa',
           logoUrl: null,
+          coverImageUrl: null,
+          slogan: 'Coffee, made well',
+          brandPrimaryColor: '#183D32',
+          brandSecondaryColor: '#F7F5EF',
+          brandAccentColor: '#FDE68A',
+          brandFont: 'SANS',
           defaultLocale: 'EN',
         },
+        menu: {
+          id: 'menu-1',
+          slug: 'main',
+          nameEn: 'Main Menu',
+          nameAm: null,
+          type: 'GENERAL',
+          currency: 'ETB',
+          isDefault: true,
+          availability: [],
+        },
+        availableMenus: [
+          {
+            id: 'menu-1',
+            slug: 'main',
+            nameEn: 'Main Menu',
+            nameAm: null,
+            type: 'GENERAL',
+            isDefault: true,
+          },
+        ],
         categories: [
           {
             nameEn: 'Coffee',
@@ -136,6 +204,7 @@ describe('Public menu service', () => {
             descriptionAm: null,
             items: [
               {
+                id: 'item-1',
                 nameEn: 'Macchiato',
                 nameAm: 'ማኪያቶ',
                 descriptionEn: 'Ethiopian classic',
@@ -144,6 +213,17 @@ describe('Public menu service', () => {
                 currency: 'ETB',
                 imageUrl: null,
                 isAvailable: false,
+                ingredientsEn: null,
+                ingredientsAm: null,
+                dietaryTags: [],
+                allergens: [],
+                isChefRecommended: false,
+                specialLabelEn: null,
+                specialLabelAm: null,
+                specialPrice: null,
+                availableFrom: null,
+                availableUntil: null,
+                optionGroups: [],
               },
             ],
           },
@@ -172,6 +252,18 @@ describe('Public menu service', () => {
 
   it('uses only read queries for public menu access', async () => {
     businessFindFirstMock.mockResolvedValue(business);
+    menuFindManyMock.mockResolvedValue([
+      {
+        id: 'menu-1',
+        slug: 'main',
+        nameEn: 'Main Menu',
+        nameAm: null,
+        type: 'GENERAL',
+        currency: 'ETB',
+        isDefault: true,
+        availability: [],
+      },
+    ]);
     categoryFindManyMock.mockResolvedValue([]);
 
     await resolvePublicMenu('addis-cafe');

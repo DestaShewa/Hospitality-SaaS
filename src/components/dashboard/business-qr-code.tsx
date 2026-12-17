@@ -12,6 +12,13 @@ interface BusinessQrCodeProps {
   publicMenuUrl: string;
   qrApiUrl: string;
   downloadFilename: string;
+  menus: Array<{
+    id: string;
+    nameEn: string;
+    isDefault: boolean;
+    publicMenuUrl: string;
+    downloadFilename: string;
+  }>;
 }
 
 export function BusinessQrCode({
@@ -20,10 +27,21 @@ export function BusinessQrCode({
   publicMenuUrl,
   qrApiUrl,
   downloadFilename,
+  menus,
 }: BusinessQrCodeProps) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [imageState, setImageState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [imageRetry, setImageRetry] = useState(0);
+  const [selectedMenuId, setSelectedMenuId] = useState(
+    menus.find((menu) => menu.isDefault)?.id ?? menus[0]?.id ?? ''
+  );
+  const selectedMenu = menus.find((menu) => menu.id === selectedMenuId);
+  const selectedQrApiUrl =
+    selectedMenu && !selectedMenu.isDefault
+      ? `${qrApiUrl}?menuId=${encodeURIComponent(selectedMenu.id)}`
+      : qrApiUrl;
+  const selectedPublicMenuUrl = selectedMenu?.publicMenuUrl ?? publicMenuUrl;
+  const selectedDownloadFilename = selectedMenu?.downloadFilename ?? downloadFilename;
 
   async function copyMenuUrl() {
     try {
@@ -31,7 +49,7 @@ export function BusinessQrCode({
         throw new Error('Clipboard access is unavailable.');
       }
 
-      await navigator.clipboard.writeText(publicMenuUrl);
+      await navigator.clipboard.writeText(selectedPublicMenuUrl);
       setCopyState('copied');
     } catch {
       setCopyState('failed');
@@ -43,8 +61,8 @@ export function BusinessQrCode({
     setImageRetry((attempt) => attempt + 1);
   }
 
-  const imageUrl = `${qrApiUrl}${imageRetry ? `?retry=${imageRetry}` : ''}`;
-  const downloadUrl = `${qrApiUrl}?download=1`;
+  const imageUrl = `${selectedQrApiUrl}${selectedQrApiUrl.includes('?') ? '&' : '?'}retry=${imageRetry}`;
+  const downloadUrl = `${selectedQrApiUrl}${selectedQrApiUrl.includes('?') ? '&' : '?'}download=1`;
 
   return (
     <Card className="border border-stone-200 bg-white shadow-sm">
@@ -66,6 +84,25 @@ export function BusinessQrCode({
 
       <CardContent className="grid gap-8 pt-2 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-5">
+          {menus.length > 1 && (
+            <label className="block space-y-1.5 text-sm font-medium">
+              Menu
+              <select
+                value={selectedMenuId}
+                onChange={(event) => {
+                  setSelectedMenuId(event.target.value);
+                  setImageState('loading');
+                  setImageRetry(0);
+                  setCopyState('idle');
+                }}
+                className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-800"
+              >
+                {menus.map((menu) => (
+                  <option key={menu.id} value={menu.id}>{menu.nameEn}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div>
             <label
               htmlFor="public-menu-url"
@@ -77,7 +114,7 @@ export function BusinessQrCode({
               <input
                 id="public-menu-url"
                 readOnly
-                value={publicMenuUrl}
+                value={selectedPublicMenuUrl}
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-300 bg-stone-50 px-3 text-sm text-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
               />
               <Button type="button" variant="outline" onClick={copyMenuUrl}>
@@ -107,7 +144,7 @@ export function BusinessQrCode({
           <div className="flex flex-wrap gap-3 qr-print-hide">
             <a
               href={downloadUrl}
-              download={downloadFilename}
+              download={selectedDownloadFilename}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-stone-900 px-4 text-sm font-medium text-white transition hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
             >
               <Download className="size-4" aria-hidden="true" />
@@ -176,7 +213,7 @@ export function BusinessQrCode({
           <p className="qr-print-business-name text-lg font-semibold text-stone-900">
             {businessNameEn}
           </p>
-          <p className="mt-1 break-all text-xs text-stone-600">{publicMenuUrl}</p>
+          <p className="mt-1 break-all text-xs text-stone-600">{selectedPublicMenuUrl}</p>
           <p className="mt-3 text-[11px] text-stone-500 qr-print-hide">
             Keep the full code and white border visible when printing.
           </p>

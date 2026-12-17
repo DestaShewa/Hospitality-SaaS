@@ -29,9 +29,12 @@ describe('CreateBusinessForm', () => {
     const slugInput = screen.getByLabelText(/URL Slug/i);
 
     await user.type(nameInput, 'Tomoca Bole');
+    await user.type(screen.getByLabelText(/Business Category/i), 'Cafe');
     expect(slugInput).toHaveValue('tomoca-bole');
 
-    await user.click(screen.getByRole('button', { name: /Create Business & Assign Owner/i }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(await screen.findByText(/Owner email is required/i)).toBeVisible();
     expect(await screen.findByText(/Owner full name is required/i)).toBeVisible();
@@ -73,6 +76,9 @@ describe('CreateBusinessForm', () => {
     render(<CreateBusinessForm />);
 
     await user.type(screen.getByLabelText(/Business Name \(English\)/i), 'Bole Roasters');
+    await user.type(screen.getByLabelText(/Business Category/i), 'Cafe');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.type(screen.getByLabelText(/Owner Email Address/i), 'hanna@cafe.et');
     await user.click(screen.getByRole('button', { name: /Check Account/i }));
 
@@ -81,6 +87,8 @@ describe('CreateBusinessForm', () => {
     ).toBeVisible();
     expect(screen.queryByLabelText(/Initial Owner Password/i)).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('heading', { name: /Review business setup/i })).toBeVisible();
     await user.click(screen.getByRole('button', { name: /Create Business & Assign Owner/i }));
 
     await waitFor(() => {
@@ -88,7 +96,7 @@ describe('CreateBusinessForm', () => {
       expect(pushMock).toHaveBeenCalledWith('/platform/businesses/biz-new-123?created=1');
       expect(refreshMock).toHaveBeenCalled();
     });
-  });
+  }, 15000);
 
   it('submits new owner onboarding and surfaces server conflict error on duplicate slug', async () => {
     const user = userEvent.setup();
@@ -107,14 +115,18 @@ describe('CreateBusinessForm', () => {
     render(<CreateBusinessForm />);
 
     await user.type(screen.getByLabelText(/Business Name \(English\)/i), 'Existing Cafe');
+    await user.type(screen.getByLabelText(/Business Category/i), 'Cafe');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.type(screen.getByLabelText(/Owner Email Address/i), 'owner@existing.et');
     await user.type(screen.getByLabelText(/Owner Full Name/i), 'Abel Tesfaye');
     await user.type(screen.getByLabelText(/Initial Owner Password/i), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(screen.getByRole('button', { name: /Create Business & Assign Owner/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /A business with this slug already exists/i
     );
     expect(pushMock).not.toHaveBeenCalled();
-  });
+  }, 15000);
 });

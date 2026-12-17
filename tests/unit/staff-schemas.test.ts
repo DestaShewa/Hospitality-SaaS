@@ -1,21 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { createInvitationSchema, changeMembershipRoleSchema } from '@/modules/staff/staff-schemas';
+import {
+  changeMembershipRoleSchema,
+  createBusinessAccountSchema,
+} from '@/modules/staff/staff-schemas';
 
-describe('Staff invitation schemas', () => {
-  it('normalizes valid invite emails and roles', () => {
-    expect(createInvitationSchema.parse({
-      email: '  STAFF@Example.COM ',
+describe('Team account schemas', () => {
+  it('validates owner-created accounts with a normalized email and supported role', () => {
+    expect(createBusinessAccountSchema.parse({
+      name: '  Staff Member ',
+      email: ' STAFF@Example.COM ',
+      password: 'secure-password',
       role: 'STAFF',
-    })).toEqual({ email: 'staff@example.com', role: 'STAFF' });
-  });
-
-  it('rejects invalid email, role, and extra fields', () => {
-    expect(createInvitationSchema.safeParse({ email: 'invalid', role: 'STAFF' }).success).toBe(false);
-    expect(createInvitationSchema.safeParse({ email: 'staff@example.com', role: 'ADMIN' }).success).toBe(false);
-    expect(createInvitationSchema.safeParse({
+    })).toEqual({
+      name: 'Staff Member',
       email: 'staff@example.com',
+      password: 'secure-password',
       role: 'STAFF',
-      isPlatformAdmin: true,
+    });
+    expect(createBusinessAccountSchema.safeParse({
+      name: 'Staff Member',
+      email: 'staff@example.com',
+      password: 'short',
+      role: 'OWNER',
     }).success).toBe(false);
   });
 

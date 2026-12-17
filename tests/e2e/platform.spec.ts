@@ -83,6 +83,7 @@ test.describe('Platform Admin & Business Onboarding E2E', () => {
     await expect(page).toHaveURL(/\/platform\/businesses\/new$/);
 
     await page.getByLabel(/Business Name \(English\)/i).fill(businessName);
+    await page.getByLabel(/Business Category/i).fill('Cafe');
     await expect(page.getByLabel(/URL Slug/i)).toHaveValue(businessSlug);
     await page.getByLabel(/Owner Email Address/i).fill(ownerEmail);
     await page.getByLabel(/Owner Full Name/i).fill('Playwright Owner');

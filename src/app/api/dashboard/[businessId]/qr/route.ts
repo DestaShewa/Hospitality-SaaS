@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAuthenticatedUser } from '@/modules/auth/session';
 import { requireBusinessContext } from '@/modules/tenancy/tenancy';
+import { getPrismaClient } from '@/lib/db/prisma';
 import {
   generatePublicMenuQrPng,
   getConfiguredPublicMenuUrl,
@@ -23,12 +24,30 @@ export async function GET(request: Request, { params }: BusinessQrRouteProps) {
   }
 
   const { business } = await requireBusinessContext(businessId, user.id);
-  const filename = getQrDownloadFilename(business.slug);
-
   try {
-    const url = getConfiguredPublicMenuUrl(business.slug);
+    const urlParams = new URL(request.url).searchParams;
+    const menuId = urlParams.get('menuId');
+    let menuSlug: string | undefined;
+    if (menuId) {
+      if (!z.string().uuid().safeParse(menuId).success) {
+        return NextResponse.json({ error: 'Menu not found.' }, { status: 404 });
+      }
+      const menu = await getPrismaClient().menu.findFirst({
+        where: { id: menuId, businessId, isActive: true },
+        select: { slug: true },
+      });
+      if (!menu) return NextResponse.json({ error: 'Menu not found.' }, { status: 404 });
+      menuSlug = menu.slug;
+    }
+
+    const filename = menuSlug
+      ? getQrDownloadFilename(business.slug, menuSlug)
+      : getQrDownloadFilename(business.slug);
+    const url = menuSlug
+      ? getConfiguredPublicMenuUrl(business.slug, menuSlug)
+      : getConfiguredPublicMenuUrl(business.slug);
     const png = await generatePublicMenuQrPng(url);
-    const disposition = new URL(request.url).searchParams.get('download') === '1'
+    const disposition = urlParams.get('download') === '1'
       ? 'attachment'
       : 'inline';
 

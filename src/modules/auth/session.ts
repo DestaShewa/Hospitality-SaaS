@@ -30,9 +30,9 @@ export async function getCurrentSession(
 
   const user = await getPrismaClient().user.findUnique({
     where: { id: session.user.id },
-    select: { disabledAt: true },
+    select: { disabledAt: true, deletedAt: true },
   });
-  if (!user || user.disabledAt) {
+  if (!user || user.disabledAt || user.deletedAt) {
     return null;
   }
 

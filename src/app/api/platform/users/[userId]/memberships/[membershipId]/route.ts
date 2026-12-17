@@ -49,7 +49,7 @@ export async function PATCH(request: Request, { params }: PlatformMembershipRout
       return NextResponse.json({ error: 'Membership not found.' }, { status: 404 });
     }
     const membership = await getPrismaClient().businessMembership.findFirst({
-      where: { id: membershipId, userId, user: { isPlatformAdmin: false } },
+      where: { id: membershipId, userId, user: { isPlatformAdmin: false, deletedAt: null } },
       select: { businessId: true },
     });
     if (!membership) return NextResponse.json({ error: 'Membership not found.' }, { status: 404 });
@@ -101,7 +101,7 @@ export async function DELETE(request: Request, { params }: PlatformMembershipRou
       return NextResponse.json({ error: 'Membership not found.' }, { status: 404 });
     }
     const membership = await getPrismaClient().businessMembership.findFirst({
-      where: { id: membershipId, userId, user: { isPlatformAdmin: false } },
+      where: { id: membershipId, userId, user: { isPlatformAdmin: false, deletedAt: null } },
       select: { businessId: true },
     });
     if (!membership) return NextResponse.json({ error: 'Membership not found.' }, { status: 404 });

@@ -2,14 +2,6 @@ import 'server-only';
 import { getPrismaClient } from '@/lib/db/prisma';
 import type { UpdateBusinessProfileInput } from './schemas';
 
-export class BusinessForbiddenError extends Error {
-  readonly statusCode = 403;
-  constructor(message = 'You do not have permission to modify this business profile') {
-    super(message);
-    this.name = 'BusinessForbiddenError';
-  }
-}
-
 export class BusinessConflictError extends Error {
   readonly statusCode = 409;
   constructor(message = 'Business slug is already in use') {
@@ -21,13 +13,8 @@ export class BusinessConflictError extends Error {
 export async function updateBusinessProfile(
   businessId: string,
   userId: string,
-  userRole: string,
   input: UpdateBusinessProfileInput
 ) {
-  if (userRole === 'STAFF') {
-    throw new BusinessForbiddenError('Staff members cannot modify business profile settings.');
-  }
-
   const prisma = getPrismaClient();
   const currentBusiness = await prisma.business.findUnique({
     where: { id: businessId },
@@ -40,10 +27,6 @@ export async function updateBusinessProfile(
   const isSlugChanging = input.slug !== currentBusiness.slug;
 
   if (isSlugChanging) {
-    if (userRole !== 'OWNER') {
-      throw new BusinessConflictError('Only business owners can change the business slug.');
-    }
-
     // Check slug collision in Business table
     const existingBusinessWithSlug = await prisma.business.findUnique({
       where: { slug: input.slug },
@@ -91,6 +74,7 @@ export async function updateBusinessProfile(
     const updatedBusiness = await tx.business.update({
       where: { id: businessId },
       data: {
+        ...(input.hospitalityType !== undefined ? { hospitalityType: input.hospitalityType } : {}),
         nameEn: input.nameEn,
         nameAm: input.nameAm,
         slug: input.slug,
@@ -100,11 +84,15 @@ export async function updateBusinessProfile(
         email: input.email,
         whatsapp: input.whatsapp,
         website: input.website,
+        facebookUrl: input.facebookUrl,
+        instagramUrl: input.instagramUrl,
+        tiktokUrl: input.tiktokUrl,
         addressEn: input.addressEn,
         addressAm: input.addressAm,
         city: input.city,
         country: input.country,
         openingHoursText: input.openingHoursText,
+        timeZone: input.timeZone,
         defaultLocale: input.defaultLocale,
       },
     });

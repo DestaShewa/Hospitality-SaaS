@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Building2, ChevronRight } from 'lucide-react';
+import { Building2, ChevronRight, KeyRound } from 'lucide-react';
 import { LogoutButton } from '@/components/auth/logout-button';
 
 interface DashboardHeaderProps {
@@ -56,6 +56,14 @@ export function DashboardHeader({
           <p className="text-xs font-medium text-stone-900">{userName}</p>
           <p className="text-[11px] text-stone-500">{userEmail}</p>
         </div>
+        <Link
+          href="/account/security"
+          aria-label="Account security"
+          title="Account security"
+          className="inline-flex size-10 items-center justify-center rounded-full text-stone-600 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+        >
+          <KeyRound className="size-4" aria-hidden="true" />
+        </Link>
         <LogoutButton />
       </div>
     </header>

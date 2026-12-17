@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 type Role = 'OWNER' | 'MANAGER' | 'STAFF';
-type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
 
 interface StaffManagerProps {
   businessId: string;
@@ -17,79 +16,45 @@ interface StaffManagerProps {
     createdAt: string;
     user: { id: string; name: string; email: string };
   }>;
-  invitations: Array<{
-    id: string;
-    email: string;
-    role: Role;
-    status: InvitationStatus;
-    expiresAt: string;
-    acceptedAt: string | null;
-    revokedAt: string | null;
-    createdAt: string;
-  }>;
 }
 
 export function StaffManager({
   businessId,
   userRole,
   memberships,
-  invitations,
 }: StaffManagerProps) {
   const router = useRouter();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<Role>('STAFF');
+  const [password, setPassword] = useState('');
+  const [accountRole, setAccountRole] = useState<Role>('STAFF');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [inviteUrl, setInviteUrl] = useState('');
   const [editingMemberId, setEditingMemberId] = useState('');
   const [memberDisplayName, setMemberDisplayName] = useState('');
 
-  async function createInvitation(event: FormEvent) {
+  async function createAccount(event: FormEvent) {
     event.preventDefault();
     setPending(true);
     setMessage('');
     setError('');
-    setInviteUrl('');
 
     try {
       const response = await fetch(`/api/dashboard/${encodeURIComponent(businessId)}/staff`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, role: inviteRole }),
+        body: JSON.stringify({ name, email, password, role: accountRole }),
       });
-      const result = (await response.json()) as {
-        error?: string;
-        delivery?: { inviteUrl: string };
-      };
-      if (!response.ok) throw new Error(result.error ?? 'Unable to create invitation.');
-      setEmail('');
-      setMessage('Invitation created.');
-      if (result.delivery?.inviteUrl) {
-        setInviteUrl(new URL(result.delivery.inviteUrl, window.location.origin).toString());
-      }
-      router.refresh();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to create invitation.');
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function revokeInvitation(invitationId: string) {
-    setPending(true);
-    setError('');
-    try {
-      const response = await fetch(
-        `/api/dashboard/${encodeURIComponent(businessId)}/staff/invitations/${encodeURIComponent(invitationId)}`,
-        { method: 'POST' }
-      );
       const result = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? 'Unable to revoke invitation.');
-      setMessage('Invitation revoked.');
+      if (!response.ok) throw new Error(result.error ?? 'Unable to create team account.');
+      setName('');
+      setEmail('');
+      setPassword('');
+      setMessage('Team account created.');
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to revoke invitation.');
+      setError(caught instanceof Error ? caught.message : 'Unable to create team account.');
     } finally {
       setPending(false);
     }
@@ -166,13 +131,25 @@ export function StaffManager({
     <div className="space-y-6">
       <Card className="border-stone-200">
         <CardHeader>
-          <CardTitle>Invite team member</CardTitle>
+          <CardTitle>Create team account</CardTitle>
           <CardDescription>
-            Share the generated, single-use link only with the invited person.
+            Set an initial password and share the sign-in details securely with the new team member.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={createInvitation} className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
+          <form onSubmit={createAccount} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="text-sm font-medium text-stone-700">
+              Full name
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={120}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="mt-1 min-h-10 w-full rounded-lg border border-stone-300 px-3 text-sm"
+              />
+            </label>
             <label className="text-sm font-medium text-stone-700">
               Email
               <input
@@ -185,14 +162,27 @@ export function StaffManager({
               />
             </label>
             <label className="text-sm font-medium text-stone-700">
+              Initial password
+              <input
+                type="password"
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-1 min-h-10 w-full rounded-lg border border-stone-300 px-3 text-sm"
+              />
+            </label>
+            <label className="text-sm font-medium text-stone-700">
               Role
               <select
-                value={inviteRole}
-                onChange={(event) => setInviteRole(event.target.value as Role)}
+                value={accountRole}
+                onChange={(event) => setAccountRole(event.target.value as Role)}
                 className="mt-1 min-h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm"
               >
                 <option value="STAFF">Staff</option>
-                {userRole === 'OWNER' && <option value="MANAGER">Manager</option>}
+                <option value="MANAGER">Manager</option>
               </select>
             </label>
             <button
@@ -200,20 +190,9 @@ export function StaffManager({
               disabled={pending}
               className="min-h-10 self-end rounded-lg bg-stone-900 px-4 text-sm font-semibold text-white disabled:opacity-60"
             >
-              Invite
+              Create account
             </button>
           </form>
-          {inviteUrl && (
-            <div className="mt-4 rounded-lg bg-amber-50 p-3 text-sm">
-              <p className="font-medium text-amber-900">Private invitation link</p>
-              <a
-                href={inviteUrl}
-                className="mt-1 block break-all text-amber-800 underline"
-              >
-                {inviteUrl}
-              </a>
-            </div>
-          )}
           {message && <p className="mt-3 text-sm text-emerald-700" aria-live="polite">{message}</p>}
           {error && <p className="mt-3 text-sm text-rose-700" role="alert">{error}</p>}
         </CardContent>
@@ -313,37 +292,6 @@ export function StaffManager({
         </CardContent>
       </Card>
 
-      <Card className="border-stone-200">
-        <CardHeader>
-          <CardTitle>Invitations</CardTitle>
-          <CardDescription>Pending invitations expire after seven days.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {invitations.length === 0 ? (
-            <p className="text-sm text-stone-500">No invitations.</p>
-          ) : invitations.map((invitation) => (
-            <div key={invitation.id} className="flex flex-col gap-3 rounded-lg border border-stone-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="font-medium text-stone-900">{invitation.email}</p>
-                <p className="text-xs text-stone-500">
-                  {invitation.role} · {invitation.status} · expires {new Date(invitation.expiresAt).toLocaleString()}
-                </p>
-              </div>
-              {invitation.status === 'PENDING' &&
-                (userRole === 'OWNER' || invitation.role === 'STAFF') && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => revokeInvitation(invitation.id)}
-                    className="min-h-9 rounded-lg border border-stone-300 px-3 text-sm"
-                  >
-                    Revoke
-                  </button>
-                )}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
     </div>
   );
 }

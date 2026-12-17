@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 
 const WINDOW_MS = 15 * 60 * 1000;
-const MAX_SUBMISSIONS = 5;
 const MAX_BUCKETS = 10_000;
 
 interface RateLimitBucket {
@@ -16,17 +15,19 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-export function checkPublicFeedbackRateLimit(
+function checkRateLimit(
+  scope: string,
   slug: string,
   clientAddress: string,
+  maxSubmissions: number,
   now = Date.now()
 ): RateLimitResult {
   const addressHash = createHash('sha256').update(clientAddress).digest('hex');
-  const key = `${slug}:${addressHash}`;
+  const key = `${scope}:${slug}:${addressHash}`;
   const current = buckets.get(key);
 
   if (current && current.resetAt > now) {
-    if (current.count >= MAX_SUBMISSIONS) {
+    if (current.count >= maxSubmissions) {
       return {
         allowed: false,
         retryAfterSeconds: Math.max(1, Math.ceil((current.resetAt - now) / 1000)),
@@ -56,4 +57,20 @@ export function checkPublicFeedbackRateLimit(
 
   buckets.set(key, { count: 1, resetAt: now + WINDOW_MS });
   return { allowed: true, retryAfterSeconds: 0 };
+}
+
+export function checkPublicFeedbackRateLimit(
+  slug: string,
+  clientAddress: string,
+  now = Date.now()
+): RateLimitResult {
+  return checkRateLimit('feedback', slug, clientAddress, 5, now);
+}
+
+export function checkPublicGuestRequestRateLimit(
+  slug: string,
+  clientAddress: string,
+  now = Date.now()
+): RateLimitResult {
+  return checkRateLimit('guest-request', slug, clientAddress, 10, now);
 }

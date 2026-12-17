@@ -12,7 +12,9 @@ import {
   type PlatformBusinessDetail,
   type PlatformBusinessSummary,
   type PlatformOverviewData,
+  type UpdatePlatformBusinessBrandInput,
 } from './schemas';
+import { createDefaultMenu } from '@/modules/menu/menus-service';
 
 export class PlatformValidationError extends Error {
   readonly statusCode = 400;
@@ -94,6 +96,8 @@ export async function getPlatformOverviewData(
       slug: true,
       nameEn: true,
       nameAm: true,
+      businessType: true,
+      hospitalityType: true,
       status: true,
       defaultLocale: true,
       phone: true,
@@ -120,6 +124,8 @@ export async function getPlatformOverviewData(
     slug: row.slug,
     nameEn: row.nameEn,
     nameAm: row.nameAm,
+    businessType: row.businessType,
+    hospitalityType: row.hospitalityType,
     status: row.status,
     defaultLocale: row.defaultLocale,
     phone: row.phone,
@@ -158,7 +164,15 @@ export async function getPlatformBusinessDetail(
       slug: true,
       nameEn: true,
       nameAm: true,
+      businessType: true,
+      hospitalityType: true,
       descriptionEn: true,
+      logoUrl: true,
+      slogan: true,
+      brandPrimaryColor: true,
+      brandSecondaryColor: true,
+      brandAccentColor: true,
+      brandFont: true,
       status: true,
       defaultLocale: true,
       phone: true,
@@ -196,7 +210,15 @@ export async function getPlatformBusinessDetail(
     slug: row.slug,
     nameEn: row.nameEn,
     nameAm: row.nameAm,
+    businessType: row.businessType,
+    hospitalityType: row.hospitalityType,
     descriptionEn: row.descriptionEn,
+    logoUrl: row.logoUrl,
+    slogan: row.slogan,
+    brandPrimaryColor: row.brandPrimaryColor,
+    brandSecondaryColor: row.brandSecondaryColor,
+    brandAccentColor: row.brandAccentColor,
+    brandFont: row.brandFont,
     status: row.status,
     defaultLocale: row.defaultLocale,
     phone: row.phone,
@@ -403,9 +425,17 @@ export async function createBusinessWithOwner(
           slug: input.slug,
           nameEn: input.nameEn,
           nameAm: input.nameAm,
+          businessType: input.businessType,
+          hospitalityType: input.hospitalityType,
           descriptionEn: input.descriptionEn,
           phone: input.phone,
           addressEn: input.addressEn,
+          logoUrl: input.logoUrl,
+          slogan: input.slogan,
+          brandPrimaryColor: input.brandPrimaryColor,
+          brandSecondaryColor: input.brandSecondaryColor,
+          brandAccentColor: input.brandAccentColor,
+          brandFont: input.brandFont,
           defaultLocale: input.defaultLocale,
           status: input.status,
         },
@@ -414,14 +444,24 @@ export async function createBusinessWithOwner(
           slug: true,
           nameEn: true,
           nameAm: true,
+          businessType: true,
+          hospitalityType: true,
           descriptionEn: true,
           phone: true,
           addressEn: true,
+          logoUrl: true,
+          slogan: true,
+          brandPrimaryColor: true,
+          brandSecondaryColor: true,
+          brandAccentColor: true,
+          brandFont: true,
           defaultLocale: true,
           status: true,
           createdAt: true,
         },
       });
+
+      await createDefaultMenu(tx, business);
 
       if ('subscription' in tx && typeof tx.subscription?.create === 'function') {
         await tx.subscription.create({
@@ -468,4 +508,47 @@ export async function createBusinessWithOwner(
 
     throw error;
   }
+}
+
+export async function updatePlatformBusinessBrand(
+  businessId: string,
+  actorId: string,
+  input: UpdatePlatformBusinessBrandInput
+) {
+  if (!isUuid(businessId)) return null;
+  const prisma = getPrismaClient();
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { id: true },
+  });
+  if (!business) return null;
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.business.update({
+      where: { id: businessId },
+      data: input,
+      select: {
+        id: true,
+        businessType: true,
+        hospitalityType: true,
+        logoUrl: true,
+        slogan: true,
+        brandPrimaryColor: true,
+        brandSecondaryColor: true,
+        brandAccentColor: true,
+        brandFont: true,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorUserId: actorId,
+        businessId,
+        action: 'PLATFORM_BUSINESS_BRANDING_UPDATED',
+        targetType: 'Business',
+        targetId: businessId,
+        metadata: { updatedFields: Object.keys(input) },
+      },
+    });
+    return updated;
+  });
 }

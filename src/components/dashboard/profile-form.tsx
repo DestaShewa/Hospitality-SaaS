@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 
 interface BusinessData {
   id: string;
+  hospitalityType: 'RESTAURANT' | 'HOTEL' | 'RESORT' | 'CAFE' | 'OTHER';
   slug: string;
   nameEn: string;
   nameAm: string | null;
@@ -19,24 +20,28 @@ interface BusinessData {
   email: string | null;
   whatsapp: string | null;
   website: string | null;
+  facebookUrl: string | null;
+  instagramUrl: string | null;
+  tiktokUrl: string | null;
   addressEn: string | null;
   addressAm: string | null;
   city: string | null;
   country: string | null;
   openingHoursText: string | null;
+  timeZone: string;
   defaultLocale: 'EN' | 'AM';
   status: string;
 }
 
 interface ProfileFormProps {
   business: BusinessData;
-  userRole: string;
 }
 
-export function ProfileForm({ business, userRole }: ProfileFormProps) {
+export function ProfileForm({ business }: ProfileFormProps) {
   const router = useRouter();
 
   const [formData, setFormData] = useState({
+    hospitalityType: business.hospitalityType,
     nameEn: business.nameEn ?? '',
     nameAm: business.nameAm ?? '',
     slug: business.slug ?? '',
@@ -46,20 +51,21 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
     email: business.email ?? '',
     whatsapp: business.whatsapp ?? '',
     website: business.website ?? '',
+    facebookUrl: business.facebookUrl ?? '',
+    instagramUrl: business.instagramUrl ?? '',
+    tiktokUrl: business.tiktokUrl ?? '',
     addressEn: business.addressEn ?? '',
     addressAm: business.addressAm ?? '',
     city: business.city ?? '',
     country: business.country ?? '',
     openingHoursText: business.openingHoursText ?? '',
+    timeZone: business.timeZone ?? 'Africa/Addis_Ababa',
     defaultLocale: business.defaultLocale ?? 'EN',
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const isStaff = userRole === 'STAFF';
-  const isManager = userRole === 'MANAGER';
 
   function handleChange(field: keyof typeof formData, value: string) {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -69,7 +75,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (isSubmitting || isStaff) return;
+    if (isSubmitting) return;
 
     setIsSubmitting(true);
     setSuccessMessage(null);
@@ -119,12 +125,6 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
         </div>
       )}
 
-      {isStaff && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <strong>Read-Only Access:</strong> Staff members can view workspace profile settings but cannot modify them.
-        </div>
-      )}
-
       {/* Basic Information */}
       <Card className="border border-stone-200 bg-white shadow-sm">
         <CardHeader>
@@ -134,6 +134,23 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="max-w-sm space-y-1.5">
+            <Label htmlFor="hospitalityType">Hospitality Type *</Label>
+            <select
+              id="hospitalityType"
+              value={formData.hospitalityType}
+              onChange={(event) => handleChange('hospitalityType', event.target.value)}
+              required
+              disabled={isSubmitting}
+              className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+            >
+              <option value="RESTAURANT">Restaurant</option>
+              <option value="HOTEL">Hotel</option>
+              <option value="RESORT">Resort</option>
+              <option value="CAFE">Café</option>
+              <option value="OTHER">Other hospitality business</option>
+            </select>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="nameEn">Business Name (English) *</Label>
@@ -142,7 +159,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 value={formData.nameEn}
                 onChange={(e) => handleChange('nameEn', e.target.value)}
                 required
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="e.g. Addis Bistro & Cafe"
               />
             </div>
@@ -152,7 +169,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 id="nameAm"
                 value={formData.nameAm}
                 onChange={(e) => handleChange('nameAm', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="e.g. አዲስ ቢስትሮ እና ካፌ"
                 lang="am"
               />
@@ -162,11 +179,6 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label htmlFor="slug">Public Menu URL Slug *</Label>
-              {isManager && (
-                <span className="text-[11px] text-amber-700 font-medium">
-                  Owners only can change slugs
-                </span>
-              )}
             </div>
             <div className="flex items-center">
               <span className="inline-flex h-9 items-center rounded-l-lg border border-r-0 border-stone-300 bg-stone-100 px-3 text-xs text-stone-600">
@@ -177,7 +189,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 value={formData.slug}
                 onChange={(e) => handleChange('slug', e.target.value)}
                 required
-                disabled={isStaff || isManager || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="addis-bistro"
                 className="rounded-l-none font-mono"
               />
@@ -195,7 +207,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 value={formData.descriptionEn}
                 onChange={(e) => handleChange('descriptionEn', e.target.value)}
                 rows={3}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
                 placeholder="Authentic Ethiopian and continental cuisine..."
               />
@@ -207,7 +219,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 value={formData.descriptionAm}
                 onChange={(e) => handleChange('descriptionAm', e.target.value)}
                 rows={3}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
                 placeholder="ትክክለኛ የኢትዮጵያ እና አለም አቀፍ ምግቦች..."
                 lang="am"
@@ -235,7 +247,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 id="phone"
                 value={formData.phone}
                 onChange={(e) => handleChange('phone', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="+251 11 123 4567"
               />
             </div>
@@ -245,7 +257,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 id="whatsapp"
                 value={formData.whatsapp}
                 onChange={(e) => handleChange('whatsapp', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="+251 91 234 5678"
               />
             </div>
@@ -256,7 +268,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 type="email"
                 value={formData.email}
                 onChange={(e) => handleChange('email', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="contact@bistro.et"
               />
             </div>
@@ -269,9 +281,29 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
               type="url"
               value={formData.website}
               onChange={(e) => handleChange('website', e.target.value)}
-              disabled={isStaff || isSubmitting}
+              disabled={isSubmitting}
               placeholder="https://bistro.et"
             />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {([
+              ['facebookUrl', 'Facebook URL'],
+              ['instagramUrl', 'Instagram URL'],
+              ['tiktokUrl', 'TikTok URL'],
+            ] as const).map(([field, label]) => (
+              <div key={field} className="space-y-1.5">
+                <Label htmlFor={field}>{label}</Label>
+                <Input
+                  id={field}
+                  type="url"
+                  value={formData[field]}
+                  onChange={(event) => handleChange(field, event.target.value)}
+                  disabled={isSubmitting}
+                  placeholder="https://"
+                />
+              </div>
+            ))}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -281,7 +313,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 id="addressEn"
                 value={formData.addressEn}
                 onChange={(e) => handleChange('addressEn', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="Bole Road, near Friendship Building"
               />
             </div>
@@ -291,7 +323,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 id="addressAm"
                 value={formData.addressAm}
                 onChange={(e) => handleChange('addressAm', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="ቦሌ መንገድ፣ ከፍሬንድሺፕ ማዕከል አጠገብ"
                 lang="am"
               />
@@ -305,7 +337,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 id="city"
                 value={formData.city}
                 onChange={(e) => handleChange('city', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="Addis Ababa"
               />
             </div>
@@ -315,7 +347,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
                 id="country"
                 value={formData.country}
                 onChange={(e) => handleChange('country', e.target.value)}
-                disabled={isStaff || isSubmitting}
+                disabled={isSubmitting}
                 placeholder="Ethiopia"
               />
             </div>
@@ -327,9 +359,21 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
               id="openingHoursText"
               value={formData.openingHoursText}
               onChange={(e) => handleChange('openingHoursText', e.target.value)}
-              disabled={isStaff || isSubmitting}
+              disabled={isSubmitting}
               placeholder="Mon-Sun: 8:00 AM - 10:00 PM"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="timeZone">Business time zone</Label>
+            <Input
+              id="timeZone"
+              value={formData.timeZone}
+              onChange={(e) => handleChange('timeZone', e.target.value)}
+              disabled={isSubmitting}
+              placeholder="Africa/Addis_Ababa"
+              required
+            />
+            <p className="text-xs text-stone-500">Use an IANA time zone, such as Africa/Addis_Ababa.</p>
           </div>
         </CardContent>
       </Card>
@@ -349,7 +393,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
               id="defaultLocale"
               value={formData.defaultLocale}
               onChange={(e) => handleChange('defaultLocale', e.target.value as 'EN' | 'AM')}
-              disabled={isStaff || isSubmitting}
+              disabled={isSubmitting}
               className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
             >
               <option value="EN">English (EN)</option>
@@ -359,8 +403,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
         </CardContent>
       </Card>
 
-      {!isStaff && (
-        <div className="flex justify-end gap-4">
+      <div className="flex justify-end gap-4">
           <Button
             type="submit"
             disabled={isSubmitting}
@@ -378,8 +421,7 @@ export function ProfileForm({ business, userRole }: ProfileFormProps) {
               </>
             )}
           </Button>
-        </div>
-      )}
+      </div>
     </form>
   );
 }

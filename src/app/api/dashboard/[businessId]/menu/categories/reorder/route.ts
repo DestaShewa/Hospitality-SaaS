@@ -32,7 +32,8 @@ export async function POST(
       businessId,
       session.user.id,
       role,
-      parsed.data.items
+      parsed.data.items,
+      parsed.data.menuId
     );
 
     return NextResponse.json({ success: true, categories });

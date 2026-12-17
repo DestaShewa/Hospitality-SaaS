@@ -1,0 +1,48 @@
+import type { HospitalityType } from '@prisma/client';
+
+export const categoryStarterTemplates: Record<HospitalityType, string[]> = {
+  RESTAURANT: [
+    'Breakfast',
+    'Starters',
+    'Main Dishes',
+    'Traditional Ethiopian Food',
+    'International Dishes',
+    'Pizza & Burgers',
+    'Desserts',
+    'Hot Drinks',
+    'Cold Drinks',
+  ],
+  HOTEL: [
+    'Breakfast',
+    'Restaurant',
+    'Room Service',
+    'Lunch',
+    'Dinner',
+    'Bar & Drinks',
+    'Minibar',
+    'Special Offers',
+  ],
+  RESORT: [
+    'Main Restaurant',
+    'Pool Bar',
+    'Beach Restaurant',
+    'Lounge & Bar',
+    'Room Dining',
+    'Special Dining',
+    'Spa & Wellness',
+    'Activities & Experiences',
+  ],
+  CAFE: [
+    'Hot Coffee',
+    'Iced Coffee',
+    'Tea',
+    'Fresh Juice',
+    'Smoothies',
+    'Cakes',
+    'Pastries',
+    'Sandwiches',
+    'Breakfast',
+    'Snacks',
+  ],
+  OTHER: ['Breakfast', 'Lunch', 'Dinner', 'Drinks', 'Desserts', 'Specials'],
+};

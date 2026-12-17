@@ -6,6 +6,7 @@ import {
   getConfiguredPublicMenuUrl,
   getQrDownloadFilename,
 } from '@/modules/qr/service';
+import { listBusinessMenus } from '@/modules/menu/menus-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,7 @@ export default async function BusinessQrCodePage({ params }: BusinessQrCodePageP
   const { user } = await requireAuthenticatedUser();
   const { businessId } = await params;
   const { business } = await requireBusinessContext(businessId, user.id);
+  const menus = await listBusinessMenus(businessId);
   const publicMenuUrl = getConfiguredPublicMenuUrl(business.slug);
   const qrApiUrl = `/api/dashboard/${encodeURIComponent(businessId)}/qr`;
 
@@ -43,6 +45,19 @@ export default async function BusinessQrCodePage({ params }: BusinessQrCodePageP
         publicMenuUrl={publicMenuUrl}
         qrApiUrl={qrApiUrl}
         downloadFilename={getQrDownloadFilename(business.slug)}
+        menus={menus.map((menu) => ({
+          id: menu.id,
+          nameEn: menu.nameEn,
+          isDefault: menu.isDefault,
+          publicMenuUrl: getConfiguredPublicMenuUrl(
+            business.slug,
+            menu.isDefault ? undefined : menu.slug
+          ),
+          downloadFilename: getQrDownloadFilename(
+            business.slug,
+            menu.isDefault ? undefined : menu.slug
+          ),
+        }))}
       />
     </div>
   );

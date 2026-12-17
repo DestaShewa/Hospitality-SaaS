@@ -25,6 +25,7 @@ interface CategoryOption {
   nameEn: string;
   nameAm: string | null;
   sortOrder: number;
+  menuNameEn: string;
 }
 
 interface SerializedMenuItem {
@@ -45,6 +46,7 @@ interface SerializedMenuItem {
     id: string;
     nameEn: string;
     nameAm: string | null;
+    menuNameEn: string;
   };
   createdAt: string;
 }
@@ -53,14 +55,12 @@ interface MenuItemsManagerProps {
   businessId: string;
   categories: CategoryOption[];
   initialItems: SerializedMenuItem[];
-  userRole: string;
 }
 
 export function MenuItemsManager({
   businessId,
   categories,
   initialItems,
-  userRole,
 }: MenuItemsManagerProps) {
   const router = useRouter();
   const [items, setItems] = useState<SerializedMenuItem[]>(initialItems);
@@ -70,8 +70,6 @@ export function MenuItemsManager({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
-
-  const isStaff = userRole === 'STAFF';
 
   // Filter items based on selected category and search query
   const filteredItems = items.filter((item) => {
@@ -121,7 +119,7 @@ export function MenuItemsManager({
   }
 
   async function handleTogglePublished(item: SerializedMenuItem) {
-    if (isStaff || isLoading) return;
+    if (isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -156,7 +154,7 @@ export function MenuItemsManager({
   }
 
   async function handleArchive(itemId: string) {
-    if (isStaff || isLoading) return;
+    if (isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -188,7 +186,7 @@ export function MenuItemsManager({
     index: number,
     direction: 'up' | 'down'
   ) {
-    if (isStaff || isLoading) return;
+    if (isLoading) return;
 
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= categoryItems.length) return;
@@ -264,12 +262,6 @@ export function MenuItemsManager({
         </div>
       )}
 
-      {isStaff && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <strong>Staff Access:</strong> You can toggle item availability in real-time. Creating, editing, reordering, and archiving items is managed by owners and managers.
-        </div>
-      )}
-
       {/* When no categories exist */}
       {categories.length === 0 && (
         <Card className="border border-amber-200 bg-amber-50/50 p-6 shadow-sm">
@@ -285,15 +277,13 @@ export function MenuItemsManager({
                 </p>
               </div>
             </div>
-            {!isStaff && (
-              <Link
+            <Link
                 href={`/dashboard/${businessId}/menu/categories/new`}
                 className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-stone-900 px-4 text-xs font-medium text-white hover:bg-stone-800"
               >
                 <Plus className="size-4 mr-1.5" />
                 <span>Create Category First</span>
-              </Link>
-            )}
+            </Link>
           </div>
         </Card>
       )}
@@ -323,7 +313,7 @@ export function MenuItemsManager({
                 const count = items.filter((i) => i.categoryId === c.id).length;
                 return (
                   <option key={c.id} value={c.id}>
-                    {c.nameEn} ({count})
+                    {c.nameEn} · {c.menuNameEn} ({count})
                   </option>
                 );
               })}
@@ -340,7 +330,7 @@ export function MenuItemsManager({
             <span>Manage Categories</span>
           </Link>
 
-          {!isStaff && categories.length > 0 && (
+          {categories.length > 0 && (
             <Link
               href={`/dashboard/${businessId}/menu/items/new`}
               className="inline-flex h-9 items-center justify-center rounded-lg bg-stone-900 px-4 text-xs font-medium text-white hover:bg-stone-800"
@@ -368,7 +358,7 @@ export function MenuItemsManager({
               ? 'Please create a menu category first to begin adding dishes and beverages.'
               : 'Add dishes and drinks with prices in ETB, bilingual descriptions, and availability.'}
           </p>
-          {!isStaff && categories.length > 0 && (
+          {categories.length > 0 && (
             <div className="mt-6">
               <Link
                 href={`/dashboard/${businessId}/menu/items/new`}
@@ -395,7 +385,7 @@ export function MenuItemsManager({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700 border border-stone-200">
-                      {item.category.nameEn}
+                      {item.category.nameEn} · {item.category.menuNameEn}
                     </span>
                     <h4 className="font-semibold text-stone-900">{item.nameEn}</h4>
                     {item.nameAm && (
@@ -440,8 +430,7 @@ export function MenuItemsManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
-                  {!isStaff && (
-                    <Button
+                  <Button
                       type="button"
                       variant={item.isPublished ? 'outline' : 'default'}
                       size="sm"
@@ -451,8 +440,7 @@ export function MenuItemsManager({
                       aria-label={`${item.isPublished ? 'Unpublish' : 'Publish'} ${item.nameEn}`}
                     >
                       {item.isPublished ? 'Unpublish' : 'Publish'}
-                    </Button>
-                  )}
+                  </Button>
 
                   {/* Availability Toggle: Allowed for Owner, Manager, and Staff */}
                   <Button
@@ -470,9 +458,7 @@ export function MenuItemsManager({
                     {item.isAvailable ? 'Mark Unavailable' : 'Mark Available'}
                   </Button>
 
-                  {/* Move Up / Down within Category: Owner & Manager only */}
-                  {!isStaff && (
-                    <div className="flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5">
+                  <div className="flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5">
                       <Button
                         type="button"
                         variant="ghost"
@@ -495,24 +481,17 @@ export function MenuItemsManager({
                       >
                         <ArrowDown className="size-3.5" />
                       </Button>
-                    </div>
-                  )}
+                  </div>
 
-                  {/* Edit: Owner & Manager only */}
-                  {!isStaff && (
-                    <Link
+                  <Link
                       href={`/dashboard/${businessId}/menu/items/${item.id}/edit`}
                       className="inline-flex h-8 items-center justify-center rounded-lg border border-stone-300 bg-white px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
                     >
                       <Pencil className="size-3.5 mr-1" />
                       <span>Edit</span>
-                    </Link>
-                  )}
+                  </Link>
 
-                  {/* Archive: Owner & Manager only */}
-                  {!isStaff && (
-                    <>
-                      {archivingId === item.id ? (
+                  {archivingId === item.id ? (
                         <div className="flex items-center gap-1.5">
                           <Button
                             type="button"
@@ -547,8 +526,6 @@ export function MenuItemsManager({
                         >
                           <Trash2 className="size-3.5" />
                         </Button>
-                      )}
-                    </>
                   )}
                 </div>
               </div>

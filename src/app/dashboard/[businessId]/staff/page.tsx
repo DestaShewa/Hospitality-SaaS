@@ -19,12 +19,12 @@ export default async function StaffPage({
   const { user } = await requireAuthenticatedUser();
   const { businessId } = await params;
   const { business, role } = await requireBusinessContext(businessId, user.id);
-  if (role === 'STAFF') {
+  if (role !== 'OWNER') {
     return (
       <div className="space-y-6">
         <h2 className="text-2xl font-semibold">Staff Management</h2>
         <p className="text-sm text-stone-600">
-          Staff members have read-only access to team management.
+          Only the business owner can create and manage team accounts.
         </p>
       </div>
     );
@@ -42,7 +42,7 @@ export default async function StaffPage({
           Staff Management
         </h2>
         <p className="mt-1 text-sm text-stone-600">
-          Manage team access and invitations for {business.nameEn}.
+          Create and manage manager and staff accounts for {business.nameEn}.
         </p>
       </div>
 
@@ -55,16 +55,6 @@ export default async function StaffPage({
           displayName: membership.displayName,
           createdAt: membership.createdAt.toISOString(),
           user: membership.user,
-        }))}
-        invitations={data.invitations.map((invitation) => ({
-          id: invitation.id,
-          email: invitation.email,
-          role: invitation.role,
-          status: invitation.status,
-          expiresAt: invitation.expiresAt.toISOString(),
-          acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
-          revokedAt: invitation.revokedAt?.toISOString() ?? null,
-          createdAt: invitation.createdAt.toISOString(),
         }))}
       />
     </div>

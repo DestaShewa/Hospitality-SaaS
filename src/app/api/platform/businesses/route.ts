@@ -21,7 +21,10 @@ export async function GET(request: Request) {
   try {
     const overview = await getPlatformOverviewData();
     return NextResponse.json(overview, { status: 200 });
-  } catch {
+  } catch (error) {
+    console.error('Failed to load platform businesses.', {
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+    });
     return NextResponse.json(
       { error: 'Unable to load platform businesses right now.' },
       { status: 500 }

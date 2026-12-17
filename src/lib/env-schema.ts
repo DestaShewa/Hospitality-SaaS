@@ -21,6 +21,49 @@ export const serverEnvSchema = z.object({
   GEMINI_API_KEY: z.string().trim().min(1).optional(),
   BETTER_AUTH_SECRET: betterAuthSecretSchema.optional(),
   BETTER_AUTH_URL: z.string().trim().url('BETTER_AUTH_URL must be a valid URL').optional(),
+  MENU_IMAGE_S3_BUCKET: z.string().trim().min(1).optional(),
+  MENU_IMAGE_S3_REGION: z.string().trim().min(1).optional(),
+  MENU_IMAGE_S3_ENDPOINT: z.string().trim().url().optional(),
+  MENU_IMAGE_S3_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+  MENU_IMAGE_S3_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+  MENU_IMAGE_S3_PUBLIC_BASE_URL: z.string().trim().url().optional(),
+}).superRefine((env, context) => {
+  const storageValues = [
+    env.MENU_IMAGE_S3_BUCKET,
+    env.MENU_IMAGE_S3_REGION,
+    env.MENU_IMAGE_S3_ACCESS_KEY_ID,
+    env.MENU_IMAGE_S3_SECRET_ACCESS_KEY,
+    env.MENU_IMAGE_S3_PUBLIC_BASE_URL,
+  ];
+  const configured = storageValues.some(Boolean) || Boolean(env.MENU_IMAGE_S3_ENDPOINT);
+  if (configured && storageValues.some((value) => !value)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['MENU_IMAGE_S3_BUCKET'],
+      message: 'Configure the complete menu image storage settings or leave them all unset.',
+    });
+  }
+  if (
+    env.MENU_IMAGE_S3_PUBLIC_BASE_URL &&
+    !/^https:\/\//i.test(env.MENU_IMAGE_S3_PUBLIC_BASE_URL) &&
+    env.NODE_ENV === 'production'
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['MENU_IMAGE_S3_PUBLIC_BASE_URL'],
+      message: 'Public menu image URLs must use HTTPS in production.',
+    });
+  }
+  if (env.MENU_IMAGE_S3_PUBLIC_BASE_URL) {
+    const publicBase = new URL(env.MENU_IMAGE_S3_PUBLIC_BASE_URL);
+    if (publicBase.search || publicBase.hash) {
+      context.addIssue({
+        code: 'custom',
+        path: ['MENU_IMAGE_S3_PUBLIC_BASE_URL'],
+        message: 'Public image base URLs cannot include a query string or fragment.',
+      });
+    }
+  }
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -39,6 +82,12 @@ export function parseServerEnv(rawEnv: NodeJS.ProcessEnv = process.env): ServerE
     GEMINI_API_KEY: rawEnv.GEMINI_API_KEY || undefined,
     BETTER_AUTH_SECRET: rawEnv.BETTER_AUTH_SECRET || undefined,
     BETTER_AUTH_URL: rawEnv.BETTER_AUTH_URL || undefined,
+    MENU_IMAGE_S3_BUCKET: rawEnv.MENU_IMAGE_S3_BUCKET || undefined,
+    MENU_IMAGE_S3_REGION: rawEnv.MENU_IMAGE_S3_REGION || undefined,
+    MENU_IMAGE_S3_ENDPOINT: rawEnv.MENU_IMAGE_S3_ENDPOINT || undefined,
+    MENU_IMAGE_S3_ACCESS_KEY_ID: rawEnv.MENU_IMAGE_S3_ACCESS_KEY_ID || undefined,
+    MENU_IMAGE_S3_SECRET_ACCESS_KEY: rawEnv.MENU_IMAGE_S3_SECRET_ACCESS_KEY || undefined,
+    MENU_IMAGE_S3_PUBLIC_BASE_URL: rawEnv.MENU_IMAGE_S3_PUBLIC_BASE_URL || undefined,
   });
 
   if (!parsed.success) {

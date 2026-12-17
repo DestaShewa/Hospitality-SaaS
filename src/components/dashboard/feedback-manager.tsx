@@ -19,7 +19,6 @@ type FeedbackRecord = {
 interface FeedbackManagerProps {
   businessId: string;
   feedback: FeedbackRecord[];
-  userRole: 'OWNER' | 'MANAGER' | 'STAFF';
   summary: { total: number; open: number; inProgress: number; resolved: number };
   filter: 'ALL' | FeedbackStatus;
   page: number;
@@ -41,7 +40,6 @@ const statusClasses: Record<FeedbackStatus, string> = {
 export function FeedbackManager({
   businessId,
   feedback,
-  userRole,
   summary,
   filter,
   page,
@@ -52,15 +50,12 @@ export function FeedbackManager({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
-  const canUpdate = userRole === 'OWNER' || userRole === 'MANAGER';
-
   function updateFilter(event: ChangeEvent<HTMLSelectElement>) {
     const nextFilter = event.target.value;
     router.push(`/dashboard/${businessId}/feedback?status=${nextFilter}&page=1`);
   }
 
   async function updateStatus(feedbackId: string, status: FeedbackStatus) {
-    if (!canUpdate) return;
     setUpdatingId(feedbackId);
     setMessage('');
 
@@ -182,8 +177,7 @@ export function FeedbackManager({
                       {item.createdAt.toLocaleString()}
                     </time>
                   </div>
-                  {canUpdate ? (
-                    <div className="mt-4">
+                  <div className="mt-4">
                       <label className="text-xs font-medium text-stone-600">
                         Status
                         <select
@@ -197,10 +191,7 @@ export function FeedbackManager({
                           <option value="RESOLVED">Resolved</option>
                         </select>
                       </label>
-                    </div>
-                  ) : (
-                    <p className="mt-4 text-xs text-stone-500">Staff members have read-only feedback access.</p>
-                  )}
+                  </div>
                 </CardContent>
               </Card>
             ))}

@@ -19,4 +19,21 @@ test.describe('Health endpoint smoke test', () => {
     expect(Number.isNaN(parsedDate.getTime())).toBe(false);
     expect(parsedDate.toISOString()).toBe(payload.timestamp);
   });
+
+  test('GET /api/ready exposes database readiness without internal connection details', async ({
+    request,
+  }) => {
+    const response = await request.get('/api/ready');
+    const payload = await response.text();
+
+    expect([200, 503]).toContain(response.status());
+    expect(payload).not.toMatch(/postgres(?:ql)?:\/\/|password=/i);
+    if (response.status() === 200) {
+      expect(payload).toContain('"status":"ready"');
+      expect(payload).toContain('"database":"ok"');
+    } else {
+      expect(payload).toContain('"status":"unavailable"');
+      expect(payload).toContain('"database":"unavailable"');
+    }
+  });
 });

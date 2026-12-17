@@ -29,7 +29,9 @@ export default async function PublicMenuPage({ params, searchParams }: PublicMen
       requestedLanguage === 'en' || requestedLanguage === 'am'
         ? `?lang=${requestedLanguage}`
         : '';
-    redirect(`/m/${encodeURIComponent(result.slug)}${languageQuery}`);
+    redirect(
+      `/m/${encodeURIComponent(result.slug)}${result.menuSlug ? `/${encodeURIComponent(result.menuSlug)}` : ''}${languageQuery}`
+    );
   }
 
   const language =

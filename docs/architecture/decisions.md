@@ -43,7 +43,7 @@
 
 | ID | Topic | Scope & Timing | Status |
 | :--- | :--- | :--- | :---: |
-| FUT-001 | Image Storage Provider | Select storage provider (e.g., S3-compatible / R2 / managed upload vs. URL) before Menu Items image upload slice (Slice 06) | `NEEDS DECISION` |
+| FUT-001 | Image Storage Provider | Menu item uploads use an optional S3-compatible adapter configured per environment; existing external image URLs remain supported. Select a concrete provider/bucket and CDN per deployment. | `IMPLEMENTED (provider per environment)` |
 | FUT-002 | Feedback Retention Policy | Deliberate retention & archival policy definition (do not invent automatic deletion rules) | `NEEDS DECISION` |
 | FUT-003 | Better Auth Compatibility Spike | Empirical verification of Better Auth + Next.js 16 + Prisma adapter before Slice 01 implementation | `NEEDS DECISION` |
 | FUT-004 | Starter Package Pruning | Confirm removal of unused template packages (`@google/genai`, `motion`, `esbuild`) during infrastructure cleanup | `PROPOSED` |

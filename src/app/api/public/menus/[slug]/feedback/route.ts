@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ForbiddenOriginError, assertSameOriginRequest } from '@/modules/auth/origin';
 import { slugSchema } from '@/modules/admin/schemas';
+import { RequestBodyTooLargeError, readLimitedJsonBody } from '@/lib/read-limited-json';
 import {
   publicFeedbackSubmissionSchema,
 } from '@/modules/feedback/schemas';
@@ -11,51 +12,8 @@ export const dynamic = 'force-dynamic';
 
 const MAX_REQUEST_BYTES = 8192;
 
-class RequestBodyTooLargeError extends Error {}
-
 interface PublicFeedbackRouteProps {
   params: Promise<{ slug: string }>;
-}
-
-async function readJsonBody(request: Request): Promise<unknown> {
-  const declaredLength = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
-    throw new RequestBodyTooLargeError();
-  }
-
-  if (!request.body) {
-    throw new SyntaxError('Missing request body.');
-  }
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalLength = 0;
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      totalLength += value.byteLength;
-      if (totalLength > MAX_REQUEST_BYTES) {
-        await reader.cancel();
-        throw new RequestBodyTooLargeError();
-      }
-
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const bodyBytes = new Uint8Array(totalLength);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bodyBytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return JSON.parse(new TextDecoder().decode(bodyBytes)) as unknown;
 }
 
 function getClientAddress(request: Request): string {
@@ -95,7 +53,7 @@ export async function POST(request: Request, { params }: PublicFeedbackRouteProp
 
   let body: unknown;
   try {
-    body = await readJsonBody(request);
+    body = await readLimitedJsonBody(request, MAX_REQUEST_BYTES);
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) {
       return NextResponse.json(

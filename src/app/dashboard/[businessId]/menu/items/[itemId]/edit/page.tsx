@@ -21,11 +21,7 @@ interface EditMenuItemPageProps {
 export default async function EditMenuItemPage({ params }: EditMenuItemPageProps) {
   const { user } = await requireAuthenticatedUser();
   const { businessId, itemId } = await params;
-  const { business, role } = await requireBusinessContext(businessId, user.id);
-
-  if (role === 'STAFF') {
-    redirect(`/dashboard/${businessId}/menu/items`);
-  }
+  const { business } = await requireBusinessContext(businessId, user.id);
 
   const [item, categories] = await Promise.all([
     getMenuItem(businessId, itemId),
@@ -40,6 +36,8 @@ export default async function EditMenuItemPage({ params }: EditMenuItemPageProps
     id: c.id,
     nameEn: c.nameEn,
     nameAm: c.nameAm ?? null,
+    menuNameEn: c.menu.nameEn,
+    currency: c.menu.currency,
   }));
 
   const initialData = {
@@ -49,9 +47,33 @@ export default async function EditMenuItemPage({ params }: EditMenuItemPageProps
     nameAm: item.nameAm ?? null,
     descriptionEn: item.descriptionEn ?? null,
     descriptionAm: item.descriptionAm ?? null,
+    ingredientsEn: item.ingredientsEn ?? null,
+    ingredientsAm: item.ingredientsAm ?? null,
     price: item.price.toString(),
     imageUrl: item.imageUrl ?? null,
     isAvailable: item.isAvailable,
+    dietaryTags: item.dietaryTags,
+    allergens: item.allergens,
+    isChefRecommended: item.isChefRecommended,
+    specialLabelEn: item.specialLabelEn ?? null,
+    specialLabelAm: item.specialLabelAm ?? null,
+    specialPrice: item.specialPrice?.toString() ?? null,
+    availableFrom: item.availableFrom?.toISOString() ?? null,
+    availableUntil: item.availableUntil?.toISOString() ?? null,
+    optionGroups: item.optionGroups.map((group) => ({
+      nameEn: group.nameEn,
+      nameAm: group.nameAm,
+      selection: group.selection,
+      isRequired: group.isRequired,
+      minSelections: group.minSelections,
+      maxSelections: group.maxSelections,
+      options: group.options.map((option) => ({
+        nameEn: option.nameEn,
+        nameAm: option.nameAm,
+        priceDelta: option.priceDelta.toString(),
+        isAvailable: option.isAvailable,
+      })),
+    })),
   };
 
   return (

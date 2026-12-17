@@ -12,6 +12,31 @@ enum BusinessStatus {
   SUSPENDED
 }
 
+enum HospitalityType {
+  RESTAURANT
+  HOTEL
+  RESORT
+  CAFE
+  OTHER
+}
+
+enum MenuType {
+  GENERAL
+  BREAKFAST
+  LUNCH
+  DINNER
+  ROOM_SERVICE
+  BAR
+  MINIBAR
+  SPECIALS
+  OTHER
+}
+
+enum MenuItemOptionSelection {
+  SINGLE
+  MULTIPLE
+}
+
 enum BusinessRole {
   OWNER
   MANAGER
@@ -23,10 +48,28 @@ enum Locale {
   AM
 }
 
+enum BrandFont {
+  SANS
+  SERIF
+  MONO
+}
+
 enum FeedbackStatus {
   OPEN
   IN_PROGRESS
   RESOLVED
+}
+
+enum GuestRequestType {
+  ORDER
+  ASSISTANCE
+}
+
+enum GuestRequestStatus {
+  NEW
+  ACKNOWLEDGED
+  COMPLETED
+  CANCELLED
 }
 
 enum InvitationStatus {
@@ -53,6 +96,7 @@ model User {
   image           String?
   isPlatformAdmin Boolean              @default(false)
   disabledAt      DateTime?
+  deletedAt       DateTime?
   createdById     String?              @db.Uuid
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
@@ -66,6 +110,7 @@ model User {
 
   @@index([createdById])
   @@index([disabledAt])
+  @@index([deletedAt])
   @@map("users")
 }
 
@@ -120,104 +165,213 @@ model Verification {
 }
 
 model Business {
-  id               String                @id @default(uuid()) @db.Uuid
-  slug             String                @unique
-  nameEn           String
-  nameAm           String?
-  descriptionEn    String?
-  descriptionAm    String?
-  phone            String?
-  email            String?
-  whatsapp         String?
-  website          String?
-  addressEn        String?
-  addressAm        String?
-  city             String?
-  country          String?
-  openingHoursText String?
-  logoUrl          String?
-  suspendedAt      DateTime?
-  suspensionReason String?
-  defaultLocale    Locale                @default(EN)
-  status           BusinessStatus        @default(DRAFT)
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
-  memberships      BusinessMembership[]
-  slugHistories    BusinessSlugHistory[]
-  auditLogs        AuditLog[]
-  categories       MenuCategory[]
-  items            MenuItem[]
-  feedback        Feedback[]
-  invitations     Invitation[]
-  subscriptions   Subscription[]
-  menuVisits      MenuVisit[]
+  id                  String                @id @default(uuid()) @db.Uuid
+  slug                String                @unique
+  nameEn              String
+  nameAm              String?
+  businessType        String                @default("Other")
+  hospitalityType     HospitalityType       @default(OTHER)
+  descriptionEn       String?
+  descriptionAm       String?
+  phone               String?
+  email               String?
+  whatsapp            String?
+  website             String?
+  facebookUrl         String?
+  instagramUrl        String?
+  tiktokUrl           String?
+  addressEn           String?
+  addressAm           String?
+  city                String?
+  country             String?
+  openingHoursText    String?
+  timeZone            String                @default("Africa/Addis_Ababa")
+  logoUrl             String?
+  slogan              String?
+  coverImageUrl       String?
+  brandPrimaryColor   String                @default("#183D32")
+  brandSecondaryColor String                @default("#F7F5EF")
+  brandAccentColor    String                @default("#FDE68A")
+  brandFont           BrandFont             @default(SANS)
+  suspendedAt         DateTime?
+  suspensionReason    String?
+  defaultLocale       Locale                @default(EN)
+  status              BusinessStatus        @default(DRAFT)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  memberships         BusinessMembership[]
+  slugHistories       BusinessSlugHistory[]
+  auditLogs           AuditLog[]
+  categories          MenuCategory[]
+  items               MenuItem[]
+  feedback            Feedback[]
+  invitations         Invitation[]
+  subscriptions       Subscription[]
+  menuVisits          MenuVisit[]
+  menus               Menu[]
+  guestRequests       GuestRequest[]
 
   @@index([status])
+  @@index([businessType])
+  @@index([hospitalityType])
   @@map("businesses")
 }
 
+model Menu {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  slug       String   @db.VarChar(80)
+  nameEn     String   @db.VarChar(120)
+  nameAm     String?  @db.VarChar(120)
+  type       MenuType @default(GENERAL)
+  currency   String   @default("ETB") @db.VarChar(3)
+  isActive   Boolean  @default(true)
+  isDefault  Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business      Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  availability  MenuHours[]
+  categories    MenuCategory[]
+  guestRequests GuestRequest[]
+
+  @@unique([businessId, slug])
+  @@unique([id, businessId])
+  @@index([businessId, isActive, sortOrder])
+  @@map("menus")
+}
+
+model MenuHours {
+  id        String   @id @default(uuid()) @db.Uuid
+  menuId    String   @db.Uuid
+  dayOfWeek Int      @db.SmallInt
+  opensAt   String?  @db.VarChar(5)
+  closesAt  String?  @db.VarChar(5)
+  isClosed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  menu Menu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@unique([menuId, dayOfWeek])
+  @@index([menuId])
+  @@map("menu_hours")
+}
+
 model MenuCategory {
-  id            String       @id @default(uuid()) @db.Uuid
-  businessId    String       @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
+  businessId    String    @db.Uuid
+  menuId        String    @db.Uuid
   nameEn        String
   nameAm        String?
   descriptionEn String?
   descriptionAm String?
-  sortOrder     Int          @default(0)
-  isActive      Boolean      @default(true)
-  isPublished   Boolean      @default(false)
-  isVisible     Boolean      @default(true)
+  sortOrder     Int       @default(0)
+  isActive      Boolean   @default(true)
+  isPublished   Boolean   @default(false)
+  isVisible     Boolean   @default(true)
   archivedAt    DateTime?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  menu     Menu       @relation(fields: [menuId, businessId], references: [id, businessId], onDelete: Cascade)
   items    MenuItem[]
 
   @@index([businessId, sortOrder])
   @@index([businessId, isActive])
   @@index([businessId, archivedAt])
+  @@index([menuId, sortOrder])
   @@map("menu_categories")
 }
 
 model MenuItem {
-  id            String       @id @default(uuid()) @db.Uuid
-  businessId    String       @db.Uuid
-  categoryId    String       @db.Uuid
-  nameEn        String
-  nameAm        String?
-  descriptionEn String?
-  descriptionAm String?
-  price         Decimal      @db.Decimal(10, 2)
-  currency      String       @default("ETB")
-  imageUrl      String?
-  isAvailable   Boolean      @default(true)
-  isPublished   Boolean      @default(false)
-  isVisible     Boolean      @default(true)
-  sortOrder     Int          @default(0)
-  archivedAt    DateTime?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id                String    @id @default(uuid()) @db.Uuid
+  businessId        String    @db.Uuid
+  categoryId        String    @db.Uuid
+  nameEn            String
+  nameAm            String?
+  descriptionEn     String?
+  descriptionAm     String?
+  ingredientsEn     String?
+  ingredientsAm     String?
+  price             Decimal   @db.Decimal(10, 2)
+  currency          String    @default("ETB")
+  imageUrl          String?
+  dietaryTags       String[]  @default([])
+  allergens         String[]  @default([])
+  isChefRecommended Boolean   @default(false)
+  specialLabelEn    String?
+  specialLabelAm    String?
+  specialPrice      Decimal?  @db.Decimal(10, 2)
+  availableFrom     DateTime?
+  availableUntil    DateTime?
+  isAvailable       Boolean   @default(true)
+  isPublished       Boolean   @default(false)
+  isVisible         Boolean   @default(true)
+  sortOrder         Int       @default(0)
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  category MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  business     Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category     MenuCategory          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  optionGroups MenuItemOptionGroup[]
 
   @@index([businessId, categoryId, sortOrder])
   @@index([businessId, isAvailable])
   @@index([businessId, archivedAt])
+  @@index([businessId, isChefRecommended, isAvailable])
+  @@index([availableFrom, availableUntil])
   @@map("menu_items")
 }
 
+model MenuItemOptionGroup {
+  id            String                  @id @default(uuid()) @db.Uuid
+  menuItemId    String                  @db.Uuid
+  nameEn        String                  @db.VarChar(120)
+  nameAm        String?                 @db.VarChar(120)
+  selection     MenuItemOptionSelection @default(SINGLE)
+  isRequired    Boolean                 @default(false)
+  minSelections Int                     @default(0)
+  maxSelections Int                     @default(1)
+  sortOrder     Int                     @default(0)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  menuItem      MenuItem                @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  options       MenuItemOption[]
+
+  @@index([menuItemId, sortOrder])
+  @@map("menu_item_option_groups")
+}
+
+model MenuItemOption {
+  id          String              @id @default(uuid()) @db.Uuid
+  groupId     String              @db.Uuid
+  nameEn      String              @db.VarChar(120)
+  nameAm      String?             @db.VarChar(120)
+  priceDelta  Decimal             @default(0) @db.Decimal(10, 2)
+  isAvailable Boolean             @default(true)
+  sortOrder   Int                 @default(0)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  group       MenuItemOptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, sortOrder])
+  @@map("menu_item_options")
+}
+
 model Feedback {
-  id             String   @id @default(uuid()) @db.Uuid
-  businessId     String   @db.Uuid
-  rating         Int?
-  message        String   @db.VarChar(1000)
-  locale         Locale?
-  submissionKey  String   @db.Uuid
-  status         FeedbackStatus @default(OPEN)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String         @id @default(uuid()) @db.Uuid
+  businessId    String         @db.Uuid
+  rating        Int?
+  message       String         @db.VarChar(1000)
+  locale        Locale?
+  submissionKey String         @db.Uuid
+  status        FeedbackStatus @default(OPEN)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
@@ -225,6 +379,61 @@ model Feedback {
   @@index([businessId, createdAt(sort: Desc)])
   @@index([businessId, status, createdAt(sort: Desc)])
   @@map("feedback")
+}
+
+model GuestRequest {
+  id             String             @id @default(uuid()) @db.Uuid
+  businessId     String             @db.Uuid
+  menuId         String             @db.Uuid
+  type           GuestRequestType
+  status         GuestRequestStatus @default(NEW)
+  submissionKey  String             @db.Uuid
+  guestName      String?            @db.VarChar(120)
+  tableReference String?            @db.VarChar(40)
+  roomReference  String?            @db.VarChar(40)
+  notes          String?            @db.VarChar(1000)
+  currency       String             @db.VarChar(3)
+  totalAmount    Decimal?           @db.Decimal(10, 2)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  business Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  menu     Menu               @relation(fields: [menuId, businessId], references: [id, businessId], onDelete: Restrict)
+  items    GuestRequestItem[]
+
+  @@unique([businessId, submissionKey])
+  @@index([businessId, status, createdAt(sort: Desc)])
+  @@map("guest_requests")
+}
+
+model LegacyHospitalityRecord {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  recordType String   @db.VarChar(40)
+  sourceId   String   @db.Uuid
+  payload    Json
+  archivedAt DateTime @default(now())
+
+  @@index([businessId, recordType])
+  @@index([sourceId, recordType])
+  @@map("legacy_hospitality_records")
+}
+
+model GuestRequestItem {
+  id              String   @id @default(uuid()) @db.Uuid
+  guestRequestId  String   @db.Uuid
+  menuItemId      String   @db.Uuid
+  name            String   @db.VarChar(200)
+  quantity        Int
+  selectedOptions String[] @default([])
+  unitPrice       Decimal  @db.Decimal(10, 2)
+  lineTotal       Decimal  @db.Decimal(10, 2)
+  createdAt       DateTime @default(now())
+
+  guestRequest GuestRequest @relation(fields: [guestRequestId], references: [id], onDelete: Cascade)
+
+  @@index([guestRequestId])
+  @@map("guest_request_items")
 }
 
 model BusinessSlugHistory {
@@ -240,14 +449,14 @@ model BusinessSlugHistory {
 }
 
 model AuditLog {
-  id          String    @id @default(uuid()) @db.Uuid
-  actorUserId String?   @db.Uuid
-  businessId  String?   @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @db.Uuid
+  businessId  String?  @db.Uuid
   action      String
   targetType  String
   targetId    String
   metadata    Json?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime @default(now())
 
   actor    User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
   business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -258,13 +467,13 @@ model AuditLog {
 }
 
 model BusinessMembership {
-  id         String       @id @default(uuid()) @db.Uuid
-  businessId String       @db.Uuid
-  userId     String       @db.Uuid
-  role       BusinessRole
-  displayName String?     @db.VarChar(120)
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  id          String       @id @default(uuid()) @db.Uuid
+  businessId  String       @db.Uuid
+  userId      String       @db.Uuid
+  role        BusinessRole
+  displayName String?      @db.VarChar(120)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -276,18 +485,18 @@ model BusinessMembership {
 }
 
 model Invitation {
-  id             String           @id @default(uuid()) @db.Uuid
-  businessId     String           @db.Uuid
-  invitedById    String           @db.Uuid
-  email          String
-  role           BusinessRole
-  status         InvitationStatus @default(PENDING)
-  tokenHash      String           @unique
-  expiresAt      DateTime
-  acceptedAt     DateTime?
-  revokedAt      DateTime?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id          String           @id @default(uuid()) @db.Uuid
+  businessId  String           @db.Uuid
+  invitedById String           @db.Uuid
+  email       String
+  role        BusinessRole
+  status      InvitationStatus @default(PENDING)
+  tokenHash   String           @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   invitedBy User     @relation(fields: [invitedById], references: [id], onDelete: Cascade)
@@ -299,15 +508,15 @@ model Invitation {
 }
 
 model Subscription {
-  id        String             @id @default(uuid()) @db.Uuid
-  businessId String            @db.Uuid
-  planName  String             @default("PILOT")
-  status    SubscriptionStatus @default(TRIAL)
-  startsAt  DateTime
-  endsAt    DateTime?
-  notes     String?
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  id         String             @id @default(uuid()) @db.Uuid
+  businessId String             @db.Uuid
+  planName   String             @default("PILOT")
+  status     SubscriptionStatus @default(TRIAL)
+  startsAt   DateTime
+  endsAt     DateTime?
+  notes      String?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
@@ -317,9 +526,9 @@ model Subscription {
 }
 
 model MenuVisit {
-  id        String   @id @default(uuid()) @db.Uuid
-  businessId String  @db.Uuid
-  visitedAt DateTime @default(now())
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  visitedAt  DateTime @default(now())
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 

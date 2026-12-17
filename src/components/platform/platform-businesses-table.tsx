@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRight, Building2, Plus, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import type { BusinessStatusValue, PlatformBusinessSummary } from '@/modules/admin/schemas';
+import { formatPlatformDate } from '@/lib/platform-date-format';
 import { BusinessStatusIndicator } from './status-indicator';
 
 type StatusFilter = 'ALL' | BusinessStatusValue;
@@ -15,19 +16,6 @@ const FILTER_OPTIONS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
   { value: 'DRAFT', label: 'Draft' },
   { value: 'SUSPENDED', label: 'Suspended' },
 ];
-
-function formatCreatedDate(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) {
-    return '—';
-  }
-
-  return new Intl.DateTimeFormat('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-  }).format(date);
-}
 
 interface PlatformBusinessesTableProps {
   businesses: PlatformBusinessSummary[];
@@ -66,21 +54,21 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
 
   if (businesses.length === 0) {
     return (
-      <div className="rounded-xl border border-stone-200 bg-white px-6 py-14 text-center">
-        <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-stone-700">
+      <div className="rounded-xl border border-border bg-card px-6 py-14 text-center">
+        <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
           <Building2 className="size-5" aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-base font-semibold text-stone-900">
+        <h2 className="mt-4 text-base font-semibold text-foreground">
           No businesses onboarded yet
         </h2>
-        <p className="mx-auto mt-1.5 max-w-md text-sm text-stone-600">
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
           Create the first restaurant or café workspace and assign its owner account to begin
           onboarding.
         </p>
         <div className="mt-6">
           <Link
             href="/platform/businesses/new"
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-stone-900 px-4 text-sm font-medium text-white transition hover:bg-stone-800"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
           >
             <Plus className="size-4" aria-hidden="true" />
             <span>Create Business</span>
@@ -91,11 +79,11 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
   }
 
   return (
-    <section className="rounded-xl border border-stone-200 bg-white">
-      <div className="flex flex-col gap-3 border-b border-stone-200 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <section className="rounded-xl border border-border bg-card">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="relative w-full sm:max-w-xs">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
@@ -104,7 +92,7 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search business, slug, or owner..."
             aria-label="Search businesses"
-            className="h-9 border-stone-300 bg-white pl-9 text-sm text-stone-900 placeholder:text-stone-400"
+            className="h-9 border-border bg-card pl-9 text-sm text-foreground placeholder:text-muted-foreground"
           />
         </div>
 
@@ -119,8 +107,8 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
                 aria-pressed={isActive}
                 className={`h-8 rounded-md px-3 text-xs font-medium transition ${
                   isActive
-                    ? 'bg-stone-900 text-white'
-                    : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
                 {option.label}
@@ -131,7 +119,7 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
       </div>
 
       {filteredBusinesses.length === 0 ? (
-        <div className="px-6 py-10 text-center text-sm text-stone-600">
+        <div className="px-6 py-10 text-center text-sm text-muted-foreground">
           No businesses match the current search or status filter.
         </div>
       ) : (
@@ -139,7 +127,7 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-stone-200 bg-stone-50/70 text-xs font-medium uppercase tracking-wider text-stone-500">
+                <tr className="border-b border-border bg-muted/70 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3">Business</th>
                   <th className="px-4 py-3">Slug</th>
                   <th className="px-4 py-3">Status</th>
@@ -148,29 +136,29 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
                   <th className="px-5 py-3 text-right">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-border">
                 {filteredBusinesses.map((business) => {
                   const primaryOwner = business.owners[0] ?? null;
 
                   return (
                     <tr
                       key={business.id}
-                      className="transition-colors hover:bg-stone-50/80"
+                      className="transition-colors hover:bg-muted/80"
                     >
                       <td className="px-5 py-3.5 align-middle">
                         <Link
                           href={`/platform/businesses/${business.id}`}
-                          className="font-medium text-stone-900 hover:underline"
+                          className="font-medium text-foreground hover:underline"
                         >
                           {business.nameEn}
                         </Link>
                         {business.nameAm ? (
-                          <div className="mt-0.5 text-xs text-stone-500" lang="am">
+                          <div className="mt-0.5 text-xs text-muted-foreground" lang="am">
                             {business.nameAm}
                           </div>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3.5 align-middle font-mono text-xs text-stone-600">
+                      <td className="px-4 py-3.5 align-middle font-mono text-xs text-muted-foreground">
                         /{business.slug}
                       </td>
                       <td className="px-4 py-3.5 align-middle">
@@ -179,20 +167,20 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
                       <td className="px-4 py-3.5 align-middle">
                         {primaryOwner ? (
                           <div>
-                            <div className="font-medium text-stone-900">{primaryOwner.name}</div>
-                            <div className="text-xs text-stone-500">{primaryOwner.email}</div>
+                            <div className="font-medium text-foreground">{primaryOwner.name}</div>
+                            <div className="text-xs text-muted-foreground">{primaryOwner.email}</div>
                           </div>
                         ) : (
-                          <span className="text-xs text-stone-500">Unassigned</span>
+                          <span className="text-xs text-muted-foreground">Unassigned</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right align-middle font-mono text-xs tabular-nums text-stone-600">
-                        {formatCreatedDate(business.createdAt)}
+                      <td className="px-4 py-3.5 text-right align-middle font-mono text-xs tabular-nums text-muted-foreground">
+                        {formatPlatformDate(business.createdAt)}
                       </td>
                       <td className="px-5 py-3.5 text-right align-middle">
                         <Link
                           href={`/platform/businesses/${business.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 hover:text-stone-900"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-foreground"
                         >
                           <span>View</span>
                           <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -205,7 +193,7 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
             </table>
           </div>
 
-          <ul className="divide-y divide-stone-100 md:hidden">
+          <ul className="divide-y divide-border md:hidden">
             {filteredBusinesses.map((business) => {
               const primaryOwner = business.owners[0] ?? null;
 
@@ -215,23 +203,23 @@ export function PlatformBusinessesTable({ businesses }: PlatformBusinessesTableP
                     <div>
                       <Link
                         href={`/platform/businesses/${business.id}`}
-                        className="text-sm font-semibold text-stone-900 hover:underline"
+                        className="text-sm font-semibold text-foreground hover:underline"
                       >
                         {business.nameEn}
                       </Link>
-                      <p className="mt-0.5 font-mono text-xs text-stone-500">/{business.slug}</p>
+                      <p className="mt-0.5 font-mono text-xs text-muted-foreground">/{business.slug}</p>
                     </div>
                     <BusinessStatusIndicator status={business.status} />
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 text-xs text-stone-600">
+                  <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>
                       {primaryOwner
                         ? `${primaryOwner.name} · ${primaryOwner.email}`
                         : 'Owner unassigned'}
                     </span>
-                    <span className="shrink-0 font-mono tabular-nums text-stone-500">
-                      {formatCreatedDate(business.createdAt)}
+                    <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
+                      {formatPlatformDate(business.createdAt)}
                     </span>
                   </div>
                 </li>

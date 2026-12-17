@@ -33,9 +33,9 @@ function createBetterAuth() {
           before: async (session) => {
             const user = await prisma.user.findUnique({
               where: { id: session.userId },
-              select: { disabledAt: true },
+              select: { disabledAt: true, deletedAt: true },
             });
-            if (user?.disabledAt) {
+            if (user?.disabledAt || user?.deletedAt) {
               throw new APIError('UNAUTHORIZED', {
                 message: 'Invalid email or password.',
               });

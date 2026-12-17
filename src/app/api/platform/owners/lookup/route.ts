@@ -24,6 +24,9 @@ export async function GET(request: Request) {
       );
     }
 
+    console.error('Failed to check platform owner email.', {
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+    });
     return NextResponse.json(
       { error: 'Unable to check owner email right now.' },
       { status: 500 }

@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import { ForbiddenOriginError, assertSameOriginRequest } from '@/modules/auth/origin';
 import { getCurrentSession } from '@/modules/auth/session';
 import { requireBusinessContext } from '@/modules/tenancy/tenancy';
-import { createInvitationSchema } from '@/modules/staff/staff-schemas';
+import { createBusinessAccountSchema } from '@/modules/staff/staff-schemas';
 import {
   StaffConflictError,
   StaffForbiddenError,
-  createBusinessInvitation,
+  createBusinessAccount,
   listBusinessStaff,
 } from '@/modules/staff/staff-service';
 
@@ -21,9 +21,9 @@ export async function GET(_request: Request, { params }: StaffRouteProps) {
   try {
     const { businessId } = await params;
     const { role } = await requireBusinessContext(businessId, session.user.id);
-    if (role === 'STAFF') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (role !== 'OWNER') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const data = await listBusinessStaff(businessId, role);
-    return NextResponse.json({ success: true, ...data });
+    return NextResponse.json({ success: true, memberships: data.memberships });
   } catch (error) {
     console.error('Failed to load business staff.', error);
     return NextResponse.json({ error: 'Unable to load staff.' }, { status: 500 });
@@ -49,10 +49,10 @@ export async function POST(request: Request, { params }: StaffRouteProps) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON request.' }, { status: 400 });
   }
-  const parsed = createInvitationSchema.safeParse(body);
+  const parsed = createBusinessAccountSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? 'Invalid invitation.' },
+      { error: parsed.error.issues[0]?.message ?? 'Invalid account details.' },
       { status: 400 }
     );
   }
@@ -60,25 +60,22 @@ export async function POST(request: Request, { params }: StaffRouteProps) {
   try {
     const { businessId } = await params;
     const { role } = await requireBusinessContext(businessId, session.user.id);
-    const { invitation, token } = await createBusinessInvitation(
+    const membership = await createBusinessAccount(
       businessId,
       session.user.id,
       role,
       parsed.data
     );
 
-    const delivery = { inviteUrl: `/invite/${token}` };
-
     return NextResponse.json({
       success: true,
-      invitation: {
-        id: invitation.id,
-        email: invitation.email,
-        role: invitation.role,
-        status: invitation.status,
-        expiresAt: invitation.expiresAt.toISOString(),
+      membership: {
+        id: membership.id,
+        role: membership.role,
+        displayName: membership.displayName,
+        createdAt: membership.createdAt.toISOString(),
+        user: membership.user,
       },
-      ...(delivery ? { delivery } : {}),
     }, { status: 201 });
   } catch (error) {
     if (error instanceof StaffForbiddenError) {
@@ -87,7 +84,7 @@ export async function POST(request: Request, { params }: StaffRouteProps) {
     if (error instanceof StaffConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
-    console.error('Failed to create staff invitation.', error);
-    return NextResponse.json({ error: 'Unable to create invitation.' }, { status: 500 });
+    console.error('Failed to create business team account.', error);
+    return NextResponse.json({ error: 'Unable to create team account.' }, { status: 500 });
   }
 }

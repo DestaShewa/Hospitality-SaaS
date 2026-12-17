@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { PlatformNotice, usePlatformConfirmation } from './platform-feedback';
 
 type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'EXPIRED';
 
@@ -28,6 +29,7 @@ export function SubscriptionManager({
   subscription,
 }: SubscriptionManagerProps) {
   const router = useRouter();
+  const { confirm, dialog } = usePlatformConfirmation();
   const [planName, setPlanName] = useState(subscription?.planName ?? 'PILOT');
   const [status, setStatus] = useState<SubscriptionStatus>(subscription?.status ?? 'TRIAL');
   const [startsAt, setStartsAt] = useState(
@@ -44,6 +46,13 @@ export function SubscriptionManager({
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (
+      !(await confirm({
+        title: 'Save subscription changes?',
+        description: 'This will create a new subscription record and update the business subscription status.',
+        confirmLabel: 'Save changes',
+      }))
+    ) return;
     setPending(true);
     setMessage('');
     setError('');
@@ -74,9 +83,16 @@ export function SubscriptionManager({
   }
 
   async function setStatusAction(action: 'SUSPEND' | 'REACTIVATE') {
-    if (action === 'SUSPEND' && !window.confirm('Suspend this business and restrict public and dashboard access?')) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: action === 'SUSPEND' ? 'Suspend this business?' : 'Reactivate this business?',
+      description:
+        action === 'SUSPEND'
+          ? 'Public menu and business dashboard access will be restricted until the business is reactivated.'
+          : 'This restores access to the business workspace and public menu, subject to subscription eligibility.',
+      confirmLabel: action === 'SUSPEND' ? 'Suspend business' : 'Reactivate business',
+      destructive: action === 'SUSPEND',
+    });
+    if (!confirmed) return;
     setPending(true);
     setMessage('');
     setError('');
@@ -101,31 +117,31 @@ export function SubscriptionManager({
   }
 
   return (
-    <section className="rounded-xl border border-stone-200 bg-white">
-      <div className="border-b border-stone-200 px-6 py-4">
-        <h2 className="text-sm font-semibold text-stone-900">Subscription &amp; Access</h2>
+    <section className="rounded-xl border border-border bg-card">
+      <div className="border-b border-border px-6 py-4">
+        <h2 className="text-sm font-semibold text-foreground">Subscription &amp; Access</h2>
       </div>
       <div className="grid gap-6 px-6 py-6 lg:grid-cols-2">
         <form onSubmit={save} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-medium text-stone-700">
+            <label className="text-sm font-medium text-foreground">
               Plan
               <select
                 value={planName}
                 onChange={(event) => setPlanName(event.target.value)}
-                className="mt-1 min-h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm"
+                className="mt-1 min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
               >
                 <option value="PILOT">Pilot</option>
                 <option value="STANDARD">Standard</option>
                 <option value="PREMIUM">Premium</option>
               </select>
             </label>
-            <label className="text-sm font-medium text-stone-700">
+            <label className="text-sm font-medium text-foreground">
               Status
               <select
                 value={status}
                 onChange={(event) => setStatus(event.target.value as SubscriptionStatus)}
-                className="mt-1 min-h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm"
+                className="mt-1 min-h-10 w-full rounded-lg border border-border bg-card px-3 text-sm"
               >
                 <option value="TRIAL">Trial</option>
                 <option value="ACTIVE">Active</option>
@@ -136,54 +152,54 @@ export function SubscriptionManager({
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-medium text-stone-700">
+            <label className="text-sm font-medium text-foreground">
               Start date
               <input
                 type="date"
                 required
                 value={startsAt}
                 onChange={(event) => setStartsAt(event.target.value)}
-                className="mt-1 min-h-10 w-full rounded-lg border border-stone-300 px-3 text-sm"
+                className="mt-1 min-h-10 w-full rounded-lg border border-border px-3 text-sm"
               />
             </label>
-            <label className="text-sm font-medium text-stone-700">
+            <label className="text-sm font-medium text-foreground">
               End date
               <input
                 type="date"
                 value={endsAt}
                 onChange={(event) => setEndsAt(event.target.value)}
-                className="mt-1 min-h-10 w-full rounded-lg border border-stone-300 px-3 text-sm"
+                className="mt-1 min-h-10 w-full rounded-lg border border-border px-3 text-sm"
               />
             </label>
           </div>
-          <label className="block text-sm font-medium text-stone-700">
+          <label className="block text-sm font-medium text-foreground">
             Administrative notes
             <textarea
               rows={3}
               maxLength={1000}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm"
             />
           </label>
           <button
             type="submit"
             disabled={pending}
-            className="min-h-10 rounded-lg bg-stone-900 px-4 text-sm font-semibold text-white disabled:opacity-60"
+            className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           >
             Save subscription
           </button>
         </form>
 
         <div className="space-y-4">
-          <label className="block text-sm font-medium text-stone-700">
+          <label className="block text-sm font-medium text-foreground">
             Suspension reason
             <textarea
               rows={3}
               maxLength={500}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm"
             />
           </label>
           {businessStatus === 'SUSPENDED' ? (
@@ -207,8 +223,9 @@ export function SubscriptionManager({
           )}
         </div>
       </div>
-      {message && <p aria-live="polite" className="px-6 pb-5 text-sm text-emerald-700">{message}</p>}
-      {error && <p role="alert" className="px-6 pb-5 text-sm text-rose-700">{error}</p>}
+      {message && <div className="px-6 pb-5"><PlatformNotice kind="success">{message}</PlatformNotice></div>}
+      {error && <div className="px-6 pb-5"><PlatformNotice kind="error">{error}</PlatformNotice></div>}
+      {dialog}
     </section>
   );
 }

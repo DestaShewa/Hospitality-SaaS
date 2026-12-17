@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { LogoutButton } from '@/components/auth/logout-button';
 import { PlatformForbidden } from '@/components/platform/platform-forbidden';
+import { PlatformNavigation } from '@/components/platform/platform-navigation';
 import { getPlatformAdminContext } from '@/modules/admin/authz';
 
 export const dynamic = 'force-dynamic';
@@ -24,42 +25,23 @@ export default async function PlatformAdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-6">
+    <div className="platform-admin min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
             <Link
               href="/platform"
-              className="flex items-center gap-2 text-sm font-semibold tracking-tight text-stone-900"
+              className="flex min-h-10 items-center gap-2 text-sm font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <ShieldCheck className="size-4 text-amber-700" aria-hidden="true" />
+              <ShieldCheck className="size-4 text-amber-800 dark:text-amber-300" aria-hidden="true" />
               <span>Hospitality SaaS · Platform Admin</span>
             </Link>
 
-            <nav aria-label="Platform Admin Navigation" className="hidden items-center gap-4 sm:flex">
-              <Link
-                href="/platform"
-                className="text-sm font-medium text-stone-600 transition hover:text-stone-900"
-              >
-                Businesses
-              </Link>
-              <Link
-                href="/platform/businesses/new"
-                className="text-sm font-medium text-stone-600 transition hover:text-stone-900"
-              >
-                New Business
-              </Link>
-              <Link
-                href="/platform/users"
-                className="text-sm font-medium text-stone-600 transition hover:text-stone-900"
-              >
-                Users
-              </Link>
-            </nav>
+            <PlatformNavigation />
           </div>
 
           <div className="flex items-center gap-4">
-            <span className="hidden text-xs text-stone-500 sm:inline">
+            <span className="hidden text-xs text-muted-foreground sm:inline">
               {context.session.user.email}
             </span>
             <LogoutButton />

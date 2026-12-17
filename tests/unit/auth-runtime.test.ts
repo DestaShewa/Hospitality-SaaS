@@ -173,13 +173,72 @@ describe('Better Auth security options and runtime lifecycle', () => {
     expect(sessionBeforeLogout?.user.email).toBe('owner@bistro.et');
     expect(sessionBeforeLogout?.user.isPlatformAdmin).toBe(false);
 
-    // 6. Sign-out deletes session from database and invalidates future checks immediately
+    // 6. Password rotation verifies the current password and revokes other active sessions.
+    const secondLoginResponse = await auth.handler(
+      new Request('http://127.0.0.1:3000/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://127.0.0.1:3000',
+        },
+        body: JSON.stringify({
+          email: 'owner@bistro.et',
+          password: 'CorrectPass123!',
+        }),
+      })
+    );
+    expect(secondLoginResponse.status).toBe(200);
+    expect(memoryDb.session.length).toBe(2);
+
+    const changePasswordResponse = await auth.handler(
+      new Request('http://127.0.0.1:3000/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://127.0.0.1:3000',
+          cookie: cookiePair,
+        },
+        body: JSON.stringify({
+          currentPassword: 'CorrectPass123!',
+          newPassword: 'NewCorrectPass456!',
+          revokeOtherSessions: true,
+        }),
+      })
+    );
+    expect(changePasswordResponse.status).toBe(200);
+    expect(memoryDb.session.length).toBe(1);
+    const rotatedCookiePair =
+      changePasswordResponse.headers.get('set-cookie')?.split(';')[0] ?? '';
+    expect(rotatedCookiePair).toContain('better-auth.session_token=');
+
+    const oldPasswordResponse = await auth.handler(
+      new Request('http://127.0.0.1:3000/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://127.0.0.1:3000',
+        },
+        body: JSON.stringify({
+          email: 'owner@bistro.et',
+          password: 'CorrectPass123!',
+        }),
+      })
+    );
+    expect(oldPasswordResponse.status).toBe(401);
+    expect(
+      await auth.api.getSession({ headers: new Headers({ cookie: cookiePair }) })
+    ).toBeNull();
+    expect(
+      await auth.api.getSession({ headers: new Headers({ cookie: rotatedCookiePair }) })
+    ).not.toBeNull();
+
+    // 7. Sign-out deletes the active session and invalidates future checks immediately.
     const signOutResponse = await auth.handler(
       new Request('http://127.0.0.1:3000/api/auth/sign-out', {
         method: 'POST',
         headers: {
           origin: 'http://127.0.0.1:3000',
-          cookie: cookiePair,
+          cookie: rotatedCookiePair,
         },
       })
     );
@@ -190,5 +249,32 @@ describe('Better Auth security options and runtime lifecycle', () => {
       headers: new Headers({ cookie: cookiePair }),
     });
     expect(sessionAfterLogout).toBeNull();
-  });
+
+    const newPasswordLogin = await auth.handler(
+      new Request('http://127.0.0.1:3000/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://127.0.0.1:3000',
+        },
+        body: JSON.stringify({
+          email: 'owner@bistro.et',
+          password: 'NewCorrectPass456!',
+        }),
+      })
+    );
+    expect(newPasswordLogin.status).toBe(200);
+    const newCookiePair = newPasswordLogin.headers.get('set-cookie')?.split(';')[0] ?? '';
+    expect(newCookiePair).toContain('better-auth.session_token=');
+    await auth.handler(
+      new Request('http://127.0.0.1:3000/api/auth/sign-out', {
+        method: 'POST',
+        headers: {
+          origin: 'http://127.0.0.1:3000',
+          cookie: newCookiePair,
+        },
+      })
+    );
+    expect(memoryDb.session.length).toBe(0);
+  }, 15000);
 });

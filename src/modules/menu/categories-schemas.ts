@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const createCategorySchema = z.object({
+  menuId: z.string().uuid('Please select a valid menu').optional(),
   nameEn: z
     .string({
       error: 'English category name is required',
@@ -32,11 +33,15 @@ export const createCategorySchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-export const updateCategorySchema = createCategorySchema.partial().extend({
+export const updateCategorySchema = createCategorySchema
+  .omit({ menuId: true })
+  .partial()
+  .extend({
   isPublished: z.boolean().optional(),
 });
 
 export const reorderCategoriesSchema = z.object({
+  menuId: z.string().uuid('Please select a valid menu').optional(),
   items: z.array(
     z.object({
       id: z.string().uuid('Invalid category ID'),

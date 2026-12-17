@@ -20,10 +20,10 @@ export default async function PlatformUsersPage() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-medium uppercase tracking-wider text-stone-500">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
           Platform Operations
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-900">
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
           User Management
         </h1>
       </header>
@@ -34,19 +34,12 @@ export default async function PlatformUsersPage() {
           email: user.email,
           emailVerified: user.emailVerified,
           disabledAt: user.disabledAt?.toISOString() ?? null,
+          deletedAt: user.deletedAt?.toISOString() ?? null,
           createdAt: user.createdAt.toISOString(),
           createdBy: user.createdBy,
           memberships: user.memberships,
         }))}
         businesses={data.businesses}
-        invitations={data.invitations.map((invitation) => ({
-          id: invitation.id,
-          email: invitation.email,
-          role: invitation.role,
-          status: invitation.status,
-          expiresAt: invitation.expiresAt.toISOString(),
-          business: invitation.business,
-        }))}
       />
     </div>
   );

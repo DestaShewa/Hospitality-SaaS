@@ -31,7 +31,6 @@ describe('FeedbackManager', () => {
             updatedAt: new Date('2026-11-29T10:00:00.000Z'),
           },
         ]}
-        userRole="MANAGER"
         summary={{ total: 5, open: 3, inProgress: 1, resolved: 1 }}
         filter="ALL"
         page={1}
@@ -45,7 +44,7 @@ describe('FeedbackManager', () => {
     expect(screen.getByText('Feedback details')).toBeInTheDocument();
   });
 
-  it('allows OWNER or MANAGER to persist a status change', async () => {
+  it('allows team members to persist a feedback status change', async () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({ success: true, feedback: { status: 'RESOLVED', updatedAt: '2026-11-29T10:00:00.000Z' } }),
@@ -66,7 +65,6 @@ describe('FeedbackManager', () => {
             updatedAt: new Date('2026-11-29T10:00:00.000Z'),
           },
         ]}
-        userRole="OWNER"
         summary={{ total: 1, open: 1, inProgress: 0, resolved: 0 }}
         filter="ALL"
         page={1}
@@ -84,7 +82,7 @@ describe('FeedbackManager', () => {
     expect(await screen.findByText('Feedback status updated.')).toBeInTheDocument();
   });
 
-  it('shows read-only status access for Staff', () => {
+  it('allows Staff to update feedback status like the other business roles', () => {
     render(
       <FeedbackManager
         businessId="business-a"
@@ -99,7 +97,6 @@ describe('FeedbackManager', () => {
             updatedAt: new Date('2026-11-29T10:00:00.000Z'),
           },
         ]}
-        userRole="STAFF"
         summary={{ total: 1, open: 0, inProgress: 1, resolved: 0 }}
         filter="ALL"
         page={1}
@@ -107,7 +104,6 @@ describe('FeedbackManager', () => {
       />
     );
 
-    expect(screen.getByText('Staff members have read-only feedback access.')).toBeInTheDocument();
-    expect(screen.queryByText('Status', { selector: 'label' })).not.toBeInTheDocument();
+    expect(screen.getByText('Status', { selector: 'label' })).toBeInTheDocument();
   });
 });

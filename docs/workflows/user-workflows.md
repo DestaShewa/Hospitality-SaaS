@@ -52,20 +52,27 @@
 - **Staff** views `/dashboard/[businessId]/feedback` in read-only mode.
 - **Owner / Manager** filters feedback by `OPEN | IN_PROGRESS | RESOLVED`, reviews details and ratings, and updates status. `STAFF` retains read-only access.
 
-### 3.5 Staff & Invitations (`DEC-007`, `DEC-008`)
+### 3.5 Guest Request Operations
+- A business member opens `/dashboard/[businessId]/requests` to review requests for the specific outlet/menu, optional table/room reference, notes, and captured item/price snapshots.
+- The member acknowledges a new request, completes an acknowledged request, or cancels an active request. Each transition is audited; completed/cancelled requests cannot be reopened.
+- An order request remains unconfirmed and unpaid until staff contacts/serves the guest through the business's normal process; it does not create a POS ticket.
+
+### 3.6 Staff & Invitations (`DEC-007`, `DEC-008`)
 - **Owner** invites `STAFF`, `MANAGER`, or `OWNER`; copies `/invite/[token]` link; revokes pending invites; changes roles; removes `STAFF`/`MANAGER`/`OWNER` (blocked if target is the sole remaining `OWNER`).
 - **Manager** invites `STAFF` only, copies `/invite/[token]` link, revokes pending `STAFF` invites, and cannot remove `MANAGER` or `OWNER`.
 - **Invitee** opens `/invite/[token]`, signs in (or creates account with matching email), and accepts; server atomically verifies `tokenHash`, expiry (7 days), `PENDING` status, and email match, then creates `BusinessMembership`.
 
-### 3.6 Lightweight Daily Analytics (`DEC-009`)
+### 3.7 Lightweight Daily Analytics (`DEC-009`)
 - **Owner / Manager** views daily menu view trends, feedback totals, rating summaries, and unreviewed counts at `/dashboard/[businessId]/analytics`.
 - **Staff** views limited read-only headline summary.
 
 ---
 
-## 4. Public Diner Flows (`/m/[slug]`)
+## 4. Public Guest Flows (`/m/[slug]`)
 
-1. Diner scans QR code → `/m/[slug]` (if `slug` is in `BusinessSlugHistory`, redirects to current `/m/[newSlug]`).
-2. If `Business.status !== 'ACTIVE'`, shows unavailable page without leaking menu drafts or business internals.
-3. Otherwise records a privacy-conscious menu visit for the active business and renders published, visible categories/items with `EN` / `አማ` toggle (English fallback for missing Amharic) and "Unavailable" badges where `isAvailable === false`.
-4. Diner submits an anonymous required plain-text message and optional `1–5` rating via `POST /api/public/menus/[slug]/feedback` (rate-limited, `zod`-validated).
+1. Guest scans a QR code for the default business menu (`/m/[slug]`) or selected outlet/menu (`/m/[slug]/[menuSlug]`); previous business slugs continue redirecting to the current URL.
+2. The public page shows the chosen outlet's identity, hours/contact, available sibling menus, guest services, and published menu content. Guests can switch language and search by category/item/ingredient.
+3. Guest may add available items, choose required/optional customizations, include optional name/table/room/note context, and submit an order request. The server validates current menu availability and calculates the captured price; a retry uses the same submission key to avoid duplicate requests.
+4. Guest may instead submit an assistance request from the same menu.
+5. The public response confirms receipt only. The request is routed to the selected menu's outlet for staff review and is not a paid or guaranteed order.
+6. Guest may separately submit anonymous feedback and an optional `1–5` rating via `POST /api/public/menus/[slug]/feedback`.

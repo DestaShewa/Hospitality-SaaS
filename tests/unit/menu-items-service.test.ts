@@ -116,17 +116,6 @@ describe('Menu Items Service', () => {
   });
 
   describe('createMenuItem', () => {
-    it('rejects item creation by STAFF role', async () => {
-      await expect(
-        createMenuItem(businessId, userId, 'STAFF', {
-          categoryId,
-          nameEn: 'Tibs',
-          price: '200.00',
-          isAvailable: true,
-        })
-      ).rejects.toThrow(MenuItemForbiddenError);
-    });
-
     it('rejects assignment to a category that does not belong to the business (cross-business isolation)', async () => {
       findFirstMock.mockResolvedValue(null); // Category not found under businessId
 
@@ -139,17 +128,24 @@ describe('Menu Items Service', () => {
         })
       ).rejects.toThrow(MenuItemCategoryMismatchError);
 
-      expect(findFirstMock).toHaveBeenCalledWith({
-        where: {
-          id: otherCategoryId,
-          businessId,
-          archivedAt: null,
-        },
-      });
+      expect(findFirstMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: otherCategoryId,
+            businessId,
+            archivedAt: null,
+          },
+        })
+      );
     });
 
     it('creates menu item with automatic sortOrder within category and records audit log', async () => {
-      findFirstMock.mockResolvedValue({ id: categoryId, businessId, nameEn: 'Main Course' });
+      findFirstMock.mockResolvedValue({
+        id: categoryId,
+        businessId,
+        nameEn: 'Main Course',
+        menu: { currency: 'USD' },
+      });
       aggregateMock.mockResolvedValue({ _max: { sortOrder: 4 } });
 
       const fakeItem = {
@@ -158,6 +154,7 @@ describe('Menu Items Service', () => {
         categoryId,
         nameEn: 'Shiro',
         price: '150.00',
+        currency: 'USD',
         sortOrder: 5,
         isAvailable: true,
       };
@@ -172,10 +169,26 @@ describe('Menu Items Service', () => {
         });
       });
 
-      const result = await createMenuItem(businessId, userId, 'OWNER', {
+      const result = await createMenuItem(businessId, userId, 'STAFF', {
         categoryId,
         nameEn: 'Shiro',
         price: '150.00',
+        ingredientsEn: 'Chickpea flour and berbere',
+        dietaryTags: ['VEGAN'],
+        allergens: ['SESAME'],
+        isChefRecommended: true,
+        specialPrice: '125.00',
+        optionGroups: [{
+          nameEn: 'Spice level',
+          selection: 'SINGLE',
+          isRequired: false,
+          minSelections: 0,
+          maxSelections: 1,
+          options: [
+            { nameEn: 'Mild', priceDelta: '0' },
+            { nameEn: 'Hot', priceDelta: '0' },
+          ],
+        }],
         isAvailable: true,
       });
 
@@ -187,6 +200,24 @@ describe('Menu Items Service', () => {
             categoryId,
             nameEn: 'Shiro',
             price: '150.00',
+            ingredientsEn: 'Chickpea flour and berbere',
+            dietaryTags: ['VEGAN'],
+            allergens: ['SESAME'],
+            isChefRecommended: true,
+            specialPrice: '125.00',
+            optionGroups: {
+              create: [
+                expect.objectContaining({
+                  nameEn: 'Spice level',
+                  options: {
+                    create: [
+                      expect.objectContaining({ nameEn: 'Mild', priceDelta: '0' }),
+                      expect.objectContaining({ nameEn: 'Hot', priceDelta: '0' }),
+                    ],
+                  },
+                }),
+              ],
+            },
             sortOrder: 5,
           }),
         })
@@ -202,26 +233,6 @@ describe('Menu Items Service', () => {
   });
 
   describe('updateMenuItem', () => {
-    it('rejects non-availability modifications by STAFF', async () => {
-      findFirstMock.mockResolvedValue({ id: itemId, businessId, nameEn: 'Coffee' });
-
-      await expect(
-        updateMenuItem(businessId, itemId, userId, 'STAFF', {
-          price: '50.00',
-        })
-      ).rejects.toThrow(MenuItemForbiddenError);
-    });
-
-    it('does not allow STAFF to publish menu items', async () => {
-      findFirstMock.mockResolvedValue({ id: itemId, businessId, nameEn: 'Coffee' });
-
-      await expect(
-        updateMenuItem(businessId, itemId, userId, 'STAFF', {
-          isPublished: true,
-        })
-      ).rejects.toThrow(MenuItemForbiddenError);
-    });
-
     it('allows STAFF to toggle isAvailable via updateMenuItem', async () => {
       findFirstMock.mockResolvedValue({ id: itemId, businessId, isAvailable: true });
 
@@ -256,6 +267,23 @@ describe('Menu Items Service', () => {
       ).rejects.toThrow(MenuItemNotFoundError);
     });
 
+    it('does not allow a regular price change to exceed an existing special price', async () => {
+      findFirstMock.mockResolvedValue({
+        id: itemId,
+        businessId,
+        categoryId,
+        price: '100',
+        specialPrice: '90',
+        availableFrom: null,
+        availableUntil: null,
+      });
+
+      await expect(
+        updateMenuItem(businessId, itemId, userId, 'OWNER', { price: '80' })
+      ).rejects.toThrow('A special price cannot be higher than the regular price.');
+      expect(transactionMock).not.toHaveBeenCalled();
+    });
+
     it('rejects moving item to a foreign category belonging to another business', async () => {
       findFirstMock
         .mockResolvedValueOnce({ id: itemId, businessId, categoryId }) // existing item
@@ -282,7 +310,7 @@ describe('Menu Items Service', () => {
         });
       });
 
-      const res = await updateMenuItem(businessId, itemId, userId, 'OWNER', {
+      const res = await updateMenuItem(businessId, itemId, userId, 'STAFF', {
         nameEn: 'Updated Tibs',
         price: '250.00',
         isPublished: true,
@@ -340,12 +368,6 @@ describe('Menu Items Service', () => {
   });
 
   describe('reorderMenuItems', () => {
-    it('rejects reordering by STAFF', async () => {
-      await expect(
-        reorderMenuItems(businessId, categoryId, userId, 'STAFF', [{ id: itemId, sortOrder: 0 }])
-      ).rejects.toThrow(MenuItemForbiddenError);
-    });
-
     it('rejects reordering if category does not belong to business', async () => {
       findFirstMock.mockResolvedValue(null);
 
@@ -380,7 +402,7 @@ describe('Menu Items Service', () => {
         });
       });
 
-      await reorderMenuItems(businessId, categoryId, userId, 'OWNER', [
+      await reorderMenuItems(businessId, categoryId, userId, 'STAFF', [
         { id: itemId, sortOrder: 3 },
       ]);
 
@@ -397,12 +419,6 @@ describe('Menu Items Service', () => {
   });
 
   describe('archiveMenuItem', () => {
-    it('rejects archiving by STAFF', async () => {
-      await expect(archiveMenuItem(businessId, itemId, userId, 'STAFF')).rejects.toThrow(
-        MenuItemForbiddenError
-      );
-    });
-
     it('throws MenuItemNotFoundError if item does not belong to business', async () => {
       findFirstMock.mockResolvedValue(null);
 
@@ -428,7 +444,7 @@ describe('Menu Items Service', () => {
         });
       });
 
-      const res = await archiveMenuItem(businessId, itemId, userId, 'OWNER');
+      const res = await archiveMenuItem(businessId, itemId, userId, 'STAFF');
 
       expect(res.isAvailable).toBe(false);
       expect(itemUpdateMock).toHaveBeenCalledWith({

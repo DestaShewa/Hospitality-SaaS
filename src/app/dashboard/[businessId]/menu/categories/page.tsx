@@ -3,6 +3,7 @@ import { UtensilsCrossed } from 'lucide-react';
 import { requireAuthenticatedUser } from '@/modules/auth/session';
 import { requireBusinessContext } from '@/modules/tenancy/tenancy';
 import { listBusinessCategories } from '@/modules/menu/categories-service';
+import { listBusinessMenus } from '@/modules/menu/menus-service';
 import { CategoriesManager } from '@/components/dashboard/categories-manager';
 
 export const dynamic = 'force-dynamic';
@@ -13,13 +14,20 @@ export const metadata: Metadata = {
 
 interface CategoriesPageProps {
   params: Promise<{ businessId: string }>;
+  searchParams: Promise<{ menuId?: string }>;
 }
 
-export default async function CategoriesPage({ params }: CategoriesPageProps) {
+export default async function CategoriesPage({ params, searchParams }: CategoriesPageProps) {
   const { user } = await requireAuthenticatedUser();
-  const { businessId } = await params;
+  const [{ businessId }, query] = await Promise.all([params, searchParams]);
   const { business, role } = await requireBusinessContext(businessId, user.id);
-  const categories = await listBusinessCategories(businessId, false);
+  const menus = await listBusinessMenus(businessId);
+  const selectedMenu = menus.find((menu) => menu.id === query.menuId)
+    ?? menus.find((menu) => menu.isDefault)
+    ?? menus[0];
+  const categories = selectedMenu
+    ? await listBusinessCategories(businessId, false, selectedMenu.id)
+    : [];
 
   const serializedCategories = categories.map((cat) => ({
     id: cat.id,
@@ -52,9 +60,15 @@ export default async function CategoriesPage({ params }: CategoriesPageProps) {
       </div>
 
       <CategoriesManager
+        key={selectedMenu?.id ?? 'no-menu'}
         businessId={businessId}
+        menus={menus.map((menu) => ({
+          id: menu.id,
+          nameEn: menu.nameEn,
+        }))}
+        selectedMenuId={selectedMenu?.id ?? ''}
+        hospitalityType={business.hospitalityType}
         initialCategories={serializedCategories}
-        userRole={role}
       />
     </div>
   );

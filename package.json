@@ -17,9 +17,11 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:verify": "tsx scripts/verify-db.ts",
-    "db:seed:admin": "tsx scripts/seed-platform-admin.ts"
+    "db:seed:admin": "tsx scripts/seed-platform-admin.ts",
+    "db:seed:pilot": "tsx scripts/seed-pilot-business.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1191.0",
     "@base-ui/react": "^1.9.0",
     "@google/genai": "^2.4.0",
     "@prisma/adapter-pg": "7.10.1",

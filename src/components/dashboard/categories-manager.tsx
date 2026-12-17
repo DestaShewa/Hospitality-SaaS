@@ -36,14 +36,18 @@ interface Category {
 
 interface CategoriesManagerProps {
   businessId: string;
+  hospitalityType: 'RESTAURANT' | 'HOTEL' | 'RESORT' | 'CAFE' | 'OTHER';
+  menus: Array<{ id: string; nameEn: string }>;
+  selectedMenuId: string;
   initialCategories: Category[];
-  userRole: string;
 }
 
 export function CategoriesManager({
   businessId,
+  hospitalityType,
+  menus,
+  selectedMenuId,
   initialCategories,
-  userRole,
 }: CategoriesManagerProps) {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>(initialCategories);
@@ -65,7 +69,7 @@ export function CategoriesManager({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const isStaff = userRole === 'STAFF';
+  const selectedMenu = menus.find((menu) => menu.id === selectedMenuId);
 
   function resetForm() {
     setFormData({
@@ -95,7 +99,7 @@ export function CategoriesManager({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (isLoading || isStaff) return;
+    if (isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -105,7 +109,7 @@ export function CategoriesManager({
       const res = await fetch(`/api/dashboard/${businessId}/menu/categories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, menuId: selectedMenuId }),
       });
 
       const data = await res.json();
@@ -126,7 +130,7 @@ export function CategoriesManager({
 
   async function handleUpdate(e: React.FormEvent, categoryId: string) {
     e.preventDefault();
-    if (isLoading || isStaff || !editingId) return;
+    if (isLoading || !editingId) return;
 
     setIsLoading(true);
     setError(null);
@@ -156,7 +160,7 @@ export function CategoriesManager({
   }
 
   async function handleToggleStatus(cat: Category) {
-    if (isStaff || isLoading) return;
+    if (isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -181,7 +185,7 @@ export function CategoriesManager({
   }
 
   async function handleTogglePublished(cat: Category) {
-    if (isStaff || isLoading) return;
+    if (isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -210,7 +214,7 @@ export function CategoriesManager({
   }
 
   async function handleArchive(categoryId: string) {
-    if (isStaff || isLoading) return;
+    if (isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -235,7 +239,7 @@ export function CategoriesManager({
   }
 
   async function handleReorder(index: number, direction: 'up' | 'down') {
-    if (isStaff || isLoading) return;
+    if (isLoading) return;
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= categories.length) return;
 
@@ -253,7 +257,7 @@ export function CategoriesManager({
       const res = await fetch(`/api/dashboard/${businessId}/menu/categories/reorder`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ menuId: selectedMenuId, items }),
       });
 
       const data = await res.json();
@@ -268,8 +272,53 @@ export function CategoriesManager({
     }
   }
 
+  async function handleApplyStarterCategories() {
+    if (isLoading || !selectedMenuId || categories.length > 0) return;
+    setIsLoading(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await fetch(
+        `/api/dashboard/${businessId}/menus/${selectedMenuId}/template`,
+        { method: 'POST' }
+      );
+      const result = await response.json() as { categories?: Category[]; error?: string };
+      if (!response.ok || !result.categories) {
+        throw new Error(result.error ?? 'Unable to apply category starters.');
+      }
+      setCategories(result.categories);
+      setSuccess('Hospitality starter categories added. Review and publish the sections you want guests to see.');
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to apply category starters.');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
+      {menus.length > 0 && (
+        <label className="block max-w-xl space-y-1.5 text-sm font-medium">
+          Menu and outlet
+          <select
+            value={selectedMenuId}
+            onChange={(event) => {
+              const nextMenuId = event.target.value;
+              router.push(
+                `/dashboard/${businessId}/menu/categories?menuId=${encodeURIComponent(nextMenuId)}`
+              );
+            }}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+          >
+            {menus.map((menu) => (
+              <option key={menu.id} value={menu.id}>
+                {menu.nameEn}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {success && (
         <div
           role="status"
@@ -290,25 +339,31 @@ export function CategoriesManager({
         </div>
       )}
 
-      {isStaff && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <strong>Read-Only Access:</strong> Staff members can view menu categories but cannot create, edit, reorder, or archive them.
-        </div>
-      )}
-
       {/* Header action */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-stone-900">Active Menu Categories</h3>
+          <h3 className="text-lg font-semibold text-stone-900">
+            Active Menu Categories{selectedMenu ? ` · ${selectedMenu.nameEn}` : ''}
+          </h3>
           <p className="text-sm text-stone-600">
             Organize your menu sections in English and Amharic. Publish active categories and their
             items to show them on the customer menu.
           </p>
         </div>
-        {!isStaff && !isCreating && !editingId && (
+        {!isCreating && !editingId && (
           <div className="flex items-center gap-2">
+            {categories.length === 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleApplyStarterCategories()}
+                disabled={isLoading || !selectedMenuId}
+              >
+                Add {hospitalityType.toLowerCase()} starter categories
+              </Button>
+            )}
             <Link
-              href={`/dashboard/${businessId}/menu/categories/new`}
+              href={`/dashboard/${businessId}/menu/categories/new?menuId=${encodeURIComponent(selectedMenuId)}`}
               className="inline-flex h-8 items-center justify-center rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 hover:bg-stone-50"
             >
               <Plus className="size-3.5 mr-1" />
@@ -443,7 +498,7 @@ export function CategoriesManager({
           <p className="mt-1 text-sm text-stone-600 max-w-sm mx-auto">
             Create your first category (e.g. Appetizers, Main Course, Beverages) to organize your dishes.
           </p>
-          {!isStaff && !isCreating && (
+          {!isCreating && (
             <div className="mt-6">
               <Button
                 onClick={() => {
@@ -500,7 +555,7 @@ export function CategoriesManager({
                 )}
               </div>
 
-              {!isStaff && (
+              {(
                 <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
                   <div className="flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5">
                     <Button

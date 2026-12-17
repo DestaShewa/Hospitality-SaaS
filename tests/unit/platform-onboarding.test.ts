@@ -146,6 +146,7 @@ describe('Platform onboarding service & API routes', () => {
           nameEn: 'Kaldis Bole',
           nameAm: null,
           descriptionEn: 'Espresso bar',
+          hospitalityType: 'CAFE',
           phone: '+251110000000',
           addressEn: 'Bole',
           defaultLocale: 'EN',
@@ -167,6 +168,9 @@ describe('Platform onboarding service & API routes', () => {
       businessMembership: {
         create: vi.fn().mockResolvedValue({ id: 'mem-1' }),
       },
+      menu: {
+        create: vi.fn().mockResolvedValue({ id: 'menu-1' }),
+      },
     };
 
     mockPrisma.$transaction.mockImplementation(async (callback: (arg: typeof tx) => unknown) =>
@@ -178,7 +182,15 @@ describe('Platform onboarding service & API routes', () => {
     const result = await createBusinessWithOwner(
       {
         nameEn: 'Kaldis Bole',
+        businessType: 'Cafe',
+        hospitalityType: 'CAFE',
         slug: 'Kaldis Bole',
+        logoUrl: 'https://example.test/kaldis-logo.png',
+        slogan: 'Coffee, made well',
+        brandPrimaryColor: '#123456',
+        brandSecondaryColor: '#654321',
+        brandAccentColor: '#ABCDEF',
+        brandFont: 'SERIF',
         descriptionEn: 'Espresso bar',
         phone: '+251110000000',
         addressEn: 'Bole',
@@ -195,6 +207,29 @@ describe('Platform onboarding service & API routes', () => {
     );
 
     expect(hashSpy).toHaveBeenCalledWith('OwnerPassword123!');
+    expect(tx.business.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          businessType: 'Cafe',
+          hospitalityType: 'CAFE',
+          logoUrl: 'https://example.test/kaldis-logo.png',
+          slogan: 'Coffee, made well',
+          brandPrimaryColor: '#123456',
+          brandSecondaryColor: '#654321',
+          brandAccentColor: '#ABCDEF',
+          brandFont: 'SERIF',
+        }),
+      })
+    );
+    expect(tx.menu.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          businessId: 'biz-uuid-1',
+          slug: 'main',
+          isDefault: true,
+        }),
+      })
+    );
     expect(tx.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -242,6 +277,7 @@ describe('Platform onboarding service & API routes', () => {
           nameEn: 'Second Branch',
           nameAm: null,
           descriptionEn: null,
+          hospitalityType: 'OTHER',
           phone: null,
           addressEn: null,
           defaultLocale: 'EN',
@@ -263,6 +299,9 @@ describe('Platform onboarding service & API routes', () => {
       businessMembership: {
         create: vi.fn().mockResolvedValue({ id: 'mem-2' }),
       },
+      menu: {
+        create: vi.fn().mockResolvedValue({ id: 'menu-2' }),
+      },
     };
 
     mockPrisma.$transaction.mockImplementation(async (callback: (arg: typeof tx) => unknown) =>
@@ -274,6 +313,7 @@ describe('Platform onboarding service & API routes', () => {
     const result = await createBusinessWithOwner(
       {
         nameEn: 'Second Branch',
+        businessType: 'Cafe',
         slug: 'second-branch',
         ownerEmail: 'EXISTING@CAFE.ET',
         ownerName: '',
@@ -309,6 +349,7 @@ describe('Platform onboarding service & API routes', () => {
       createBusinessWithOwner(
         {
           nameEn: 'Duplicate Cafe',
+          businessType: 'Cafe',
           slug: 'existing-slug',
           ownerEmail: 'new@cafe.et',
           ownerName: 'Owner',
@@ -325,6 +366,7 @@ describe('Platform onboarding service & API routes', () => {
       createBusinessWithOwner(
         {
           nameEn: 'Fresh Cafe',
+          businessType: 'Cafe',
           slug: 'fresh-cafe',
           ownerEmail: 'new@cafe.et',
           ownerName: 'Owner',
@@ -355,6 +397,7 @@ describe('Platform onboarding service & API routes', () => {
         headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
         body: JSON.stringify({
           nameEn: 'Race Cafe',
+          businessType: 'Cafe',
           slug: 'race-cafe',
           ownerEmail: 'owner@cafe.et',
           ownerName: 'Existing',

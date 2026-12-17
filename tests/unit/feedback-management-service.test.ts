@@ -24,7 +24,6 @@ vi.mock('@/lib/db/prisma', () => ({
 }));
 
 import {
-  FeedbackForbiddenError,
   FeedbackNotFoundError,
   getBusinessFeedbackOverview,
   updateBusinessFeedbackStatus,
@@ -61,19 +60,6 @@ describe('Feedback management service', () => {
     );
   });
 
-  it('denies Staff status updates and never queries feedback before role authorization', async () => {
-    await expect(
-      updateBusinessFeedbackStatus(
-        'business-a',
-        'feedback-1',
-        'user-1',
-        'STAFF',
-        { status: 'RESOLVED' }
-      )
-    ).rejects.toBeInstanceOf(FeedbackForbiddenError);
-    expect(feedbackFindFirstMock).not.toHaveBeenCalled();
-  });
-
   it('rejects feedback that does not belong to the requested business', async () => {
     feedbackFindFirstMock.mockResolvedValue(null);
 
@@ -106,7 +92,7 @@ describe('Feedback management service', () => {
       'business-a',
       'feedback-1',
       'user-1',
-      'OWNER',
+      'STAFF',
       { status: 'RESOLVED' }
     );
 

@@ -31,6 +31,7 @@ export default async function MenuItemsPage({ params }: MenuItemsPageProps) {
     nameEn: c.nameEn,
     nameAm: c.nameAm ?? null,
     sortOrder: c.sortOrder,
+    menuNameEn: c.menu.nameEn,
   }));
 
   const serializedItems = items.map((item) => ({
@@ -51,6 +52,7 @@ export default async function MenuItemsPage({ params }: MenuItemsPageProps) {
       id: item.category.id,
       nameEn: item.category.nameEn,
       nameAm: item.category.nameAm ?? null,
+      menuNameEn: item.category.menu.nameEn,
     },
     createdAt: item.createdAt.toISOString(),
   }));
@@ -74,7 +76,6 @@ export default async function MenuItemsPage({ params }: MenuItemsPageProps) {
         businessId={businessId}
         categories={serializedCategories}
         initialItems={serializedItems}
-        userRole={role}
       />
     </div>
   );

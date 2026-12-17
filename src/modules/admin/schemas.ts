@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hospitalityTypes } from '@/modules/businesses/hospitality-types';
 
 export const RESERVED_SLUGS = new Set([
   'api',
@@ -21,6 +22,8 @@ export const RESERVED_SLUGS = new Set([
 
 export const ONBOARDING_BUSINESS_STATUSES = ['DRAFT', 'ACTIVE'] as const;
 export const SUPPORTED_LOCALES = ['EN', 'AM'] as const;
+export const BRAND_FONTS = ['SANS', 'SERIF', 'MONO'] as const;
+export const HOSPITALITY_TYPES = hospitalityTypes;
 
 export function slugifyBusinessName(name: string): string {
   return name
@@ -74,6 +77,33 @@ const optionalTrimmedString = (maxLength: number, label: string) =>
       .nullable()
   );
 
+const optionalHttpUrl = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  },
+  z
+    .string()
+    .max(2048, 'Logo URL must be at most 2048 characters')
+    .url('Logo URL must be a valid HTTP or HTTPS URL')
+    .refine((value) => /^https?:\/\//i.test(value), {
+      message: 'Logo URL must use HTTP or HTTPS',
+    })
+    .nullable()
+);
+
+export const businessTypeSchema = z
+  .string()
+  .trim()
+  .min(2, 'Business category must be at least 2 characters')
+  .max(80, 'Business category must be at most 80 characters');
+
+export const brandColorSchema = z.string().regex(
+  /^#[0-9a-fA-F]{6}$/,
+  'Use a six-digit hex color (for example #183D32)'
+);
+
 export const ownerEmailSchema = z
   .string({
     error: 'Owner email is required',
@@ -100,10 +130,18 @@ export const createBusinessWithOwnerSchema = z.object({
     .min(2, 'Business name must be at least 2 characters')
     .max(120, 'Business name must be at most 120 characters'),
   nameAm: optionalTrimmedString(120, 'Amharic business name'),
+  businessType: businessTypeSchema,
+  hospitalityType: z.enum(HOSPITALITY_TYPES).default('OTHER'),
   slug: slugSchema,
   descriptionEn: optionalTrimmedString(500, 'Description'),
   phone: optionalTrimmedString(40, 'Phone number'),
   addressEn: optionalTrimmedString(200, 'Location / address'),
+  logoUrl: optionalHttpUrl,
+  slogan: optionalTrimmedString(140, 'Slogan'),
+  brandPrimaryColor: brandColorSchema.default('#183D32'),
+  brandSecondaryColor: brandColorSchema.default('#F7F5EF'),
+  brandAccentColor: brandColorSchema.default('#FDE68A'),
+  brandFont: z.enum(BRAND_FONTS).default('SANS'),
   defaultLocale: z.enum(SUPPORTED_LOCALES).default('EN'),
   status: z.enum(ONBOARDING_BUSINESS_STATUSES).default('DRAFT'),
   ownerEmail: ownerEmailSchema,
@@ -129,12 +167,27 @@ export const createBusinessWithOwnerSchema = z.object({
 
 export type CreateBusinessWithOwnerInput = z.infer<typeof createBusinessWithOwnerSchema>;
 
+export const updatePlatformBusinessBrandSchema = z.object({
+  businessType: businessTypeSchema,
+  logoUrl: optionalHttpUrl,
+  slogan: optionalTrimmedString(140, 'Slogan'),
+  brandPrimaryColor: brandColorSchema,
+  brandSecondaryColor: brandColorSchema,
+  brandAccentColor: brandColorSchema,
+  brandFont: z.enum(BRAND_FONTS),
+}).strict();
+
+export type UpdatePlatformBusinessBrandInput = z.infer<
+  typeof updatePlatformBusinessBrandSchema
+>;
+
 export const ownerLookupSchema = z.object({
   email: ownerEmailSchema,
 });
 
 export type BusinessStatusValue = 'DRAFT' | 'ACTIVE' | 'SUSPENDED';
 export type LocaleValue = 'EN' | 'AM';
+export type HospitalityTypeValue = (typeof HOSPITALITY_TYPES)[number];
 
 export interface BusinessOwnerSummary {
   id: string;
@@ -147,6 +200,8 @@ export interface PlatformBusinessSummary {
   slug: string;
   nameEn: string;
   nameAm: string | null;
+  businessType: string;
+  hospitalityType: HospitalityTypeValue;
   status: BusinessStatusValue;
   defaultLocale: LocaleValue;
   phone: string | null;
@@ -157,6 +212,12 @@ export interface PlatformBusinessSummary {
 
 export interface PlatformBusinessDetail extends PlatformBusinessSummary {
   descriptionEn: string | null;
+  logoUrl: string | null;
+  slogan: string | null;
+  brandPrimaryColor: string;
+  brandSecondaryColor: string;
+  brandAccentColor: string;
+  brandFont: (typeof BRAND_FONTS)[number];
   updatedAt: string;
   suspendedAt: string | null;
   suspensionReason: string | null;
@@ -183,9 +244,17 @@ export interface CreateBusinessResult {
     slug: string;
     nameEn: string;
     nameAm: string | null;
+    businessType: string;
+    hospitalityType: HospitalityTypeValue;
     descriptionEn: string | null;
     phone: string | null;
     addressEn: string | null;
+    logoUrl: string | null;
+    slogan: string | null;
+    brandPrimaryColor: string;
+    brandSecondaryColor: string;
+    brandAccentColor: string;
+    brandFont: (typeof BRAND_FONTS)[number];
     defaultLocale: LocaleValue;
     status: BusinessStatusValue;
     createdAt: string;

@@ -1,9 +1,17 @@
+'use client';
+
 import Image from 'next/image';
+import { useMemo, useState } from 'react';
 import { PublicFeedbackForm } from '@/components/public-menu/public-feedback-form';
+import {
+  AddToOrderButton,
+  GuestRequestProvider,
+} from '@/components/public-menu/guest-request-experience';
 import { MenuVisitBeacon } from '@/components/public-menu/menu-visit-beacon';
 import type { PublicMenu } from '@/modules/menu/public-menu-service';
 
 type MenuLanguage = 'en' | 'am';
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const copy = {
   en: {
@@ -21,6 +29,22 @@ const copy = {
     location: 'Location',
     language: 'Language',
     brand: 'A taste of our place',
+    otherMenus: 'Explore other menus',
+    menuHours: 'Menu hours',
+    chefRecommended: "Chef's recommendation",
+    ingredients: 'Ingredients',
+    allergens: 'Allergens',
+    allergenInfoMissing: 'Allergen information not provided',
+    dietary: 'Dietary',
+    choices: 'Choices',
+    required: 'Required',
+    priceAdded: 'extra',
+    social: 'Follow us',
+    search: 'Search the menu',
+    searchPlaceholder: 'Find dishes, drinks, or ingredients',
+    clearSearch: 'Clear search',
+    noSearchResults: 'No menu items match your search.',
+    noChoices: 'No choices are currently available.',
   },
   am: {
     menu: 'የእኛ ምናሌ',
@@ -37,8 +61,50 @@ const copy = {
     location: 'አድራሻ',
     language: 'ቋንቋ',
     brand: 'የእኛን ጣዕም ይቅመሱ',
+    otherMenus: 'ሌሎች ምናሌዎችን ይመልከቱ',
+    menuHours: 'የምናሌ ሰዓት',
+    chefRecommended: 'የሼፍ ምርጫ',
+    ingredients: 'ግብዓቶች',
+    allergens: 'አለርጂ አስነሺዎች',
+    allergenInfoMissing: 'የአለርጂ አስነሺ መረጃ አልተሰጠም',
+    dietary: 'የምግብ አይነት',
+    choices: 'ምርጫዎች',
+    required: 'አስፈላጊ',
+    priceAdded: 'ተጨማሪ',
+    social: 'ይከተሉን',
+    search: 'ምናሌውን ይፈልጉ',
+    searchPlaceholder: 'ምግብ፣ መጠጥ ወይም ግብዓት ይፈልጉ',
+    clearSearch: 'ፍለጋውን ያጽዱ',
+    noSearchResults: 'ከፍለጋዎ ጋር የሚዛመድ ምግብ አልተገኘም።',
+    noChoices: 'በአሁኑ ጊዜ ምርጫዎች አይገኙም።',
   },
 } as const;
+
+const dietaryLabels: Record<string, { en: string; am: string }> = {
+  VEGETARIAN: { en: 'Vegetarian', am: 'ቬጀቴሪያን' },
+  VEGAN: { en: 'Vegan', am: 'ቪጋን' },
+  GLUTEN_FREE: { en: 'Gluten-free', am: 'ከግሉተን ነፃ' },
+  DAIRY_FREE: { en: 'Dairy-free', am: 'ከወተት ነፃ' },
+  HALAL: { en: 'Halal', am: 'ሀላል' },
+  SPICY: { en: 'Spicy', am: 'በርበሬ ያለው' },
+};
+
+const allergenLabels: Record<string, { en: string; am: string }> = {
+  GLUTEN: { en: 'Gluten', am: 'ግሉተን' },
+  CRUSTACEANS: { en: 'Crustaceans', am: 'ቅርፊት ያላቸው የባህር ምግቦች' },
+  EGGS: { en: 'Eggs', am: 'እንቁላል' },
+  FISH: { en: 'Fish', am: 'ዓሳ' },
+  PEANUTS: { en: 'Peanuts', am: 'ኦቾሎኒ' },
+  SOY: { en: 'Soy', am: 'አኩሪ አተር' },
+  MILK: { en: 'Milk', am: 'ወተት' },
+  TREE_NUTS: { en: 'Tree nuts', am: 'የዛፍ ፍሬዎች' },
+  CELERY: { en: 'Celery', am: 'ሴሌሪ' },
+  MUSTARD: { en: 'Mustard', am: 'ሰናፍጭ' },
+  SESAME: { en: 'Sesame', am: 'ሰሊጥ' },
+  SULPHITES: { en: 'Sulphites', am: 'ሰልፋይቶች' },
+  LUPIN: { en: 'Lupin', am: 'ሉፒን' },
+  MOLLUSCS: { en: 'Molluscs', am: 'ሞለስኮች' },
+};
 
 function localized(amharic: string | null, english: string | null, language: MenuLanguage) {
   const preferred = language === 'am' ? amharic : english;
@@ -70,7 +136,7 @@ function safeWhatsAppUrl(value: string | null) {
 }
 
 function formatPrice(price: string, currency: string, language: MenuLanguage) {
-  return new Intl.NumberFormat(language === 'am' ? 'am-ET' : 'en-ET', {
+  return new Intl.NumberFormat(language, {
     style: 'currency',
     currency,
   }).format(Number(price));
@@ -85,10 +151,64 @@ export function PublicMenuView({
 }) {
   const text = copy[language];
   const { business, categories } = menu;
+  const [search, setSearch] = useState('');
+  const searchTerm = search.trim().toLowerCase();
+  const visibleCategories = useMemo(() => {
+    if (!searchTerm) return categories;
+
+    return categories.flatMap((category) => {
+      const categoryMatches = [
+        category.nameEn,
+        category.nameAm,
+        category.descriptionEn,
+        category.descriptionAm,
+      ]
+        .filter(Boolean)
+        .some((value) => value?.toLowerCase().includes(searchTerm));
+      const items = categoryMatches
+        ? category.items
+        : category.items.filter((item) =>
+            [
+              item.nameEn,
+              item.nameAm,
+              item.descriptionEn,
+              item.descriptionAm,
+              item.ingredientsEn,
+              item.ingredientsAm,
+              item.specialLabelEn,
+              item.specialLabelAm,
+              ...item.dietaryTags,
+              ...item.allergens,
+            ]
+              .filter(Boolean)
+              .some((value) => value?.toLowerCase().includes(searchTerm))
+          );
+      return items.length > 0 ? [{ ...category, items }] : [];
+    });
+  }, [categories, searchTerm]);
   const logoUrl = safeWebUrl(business.logoUrl);
+  const coverImageUrl = safeWebUrl(business.coverImageUrl);
   const websiteUrl = safeWebUrl(business.website);
+  const facebookUrl = safeWebUrl(business.facebookUrl);
+  const instagramUrl = safeWebUrl(business.instagramUrl);
+  const tiktokUrl = safeWebUrl(business.tiktokUrl);
+  const contactEmail = business.email;
+  const scheduledMenuHours = menu.menu.availability
+    .map((hours) => (
+      hours.isClosed || !hours.opensAt || !hours.closesAt
+        ? `${DAYS[hours.dayOfWeek] ?? 'Day'} closed`
+        : `${DAYS[hours.dayOfWeek] ?? 'Day'} ${hours.opensAt}–${hours.closesAt}`
+    ))
+    .join(', ');
+  const openingHoursText =
+    business.openingHoursText ?? (scheduledMenuHours || null);
   const phoneUrl = safePhone(business.phone);
   const whatsappUrl = safeWhatsAppUrl(business.whatsapp);
+  const fontClass = {
+    SANS: 'font-sans',
+    SERIF: 'font-serif',
+    MONO: 'font-mono',
+  }[business.brandFont];
   const location = [
     localized(business.addressAm, business.addressEn, language),
     business.city,
@@ -97,10 +217,42 @@ export function PublicMenuView({
     .filter(Boolean)
     .join(', ');
 
+  const publicMenuPath = menu.menu.isDefault
+    ? `/m/${encodeURIComponent(business.slug)}`
+    : `/m/${encodeURIComponent(business.slug)}/${encodeURIComponent(menu.menu.slug)}`;
+
   return (
-    <main lang={language} dir="ltr" className="min-h-screen bg-[#f7f5ef] text-stone-900">
+    <GuestRequestProvider
+      businessSlug={business.slug}
+      menuSlug={menu.menu.slug}
+      currency={menu.menu.currency}
+      language={language}
+    >
+    <main
+      lang={language}
+      dir="ltr"
+      className={`min-h-screen text-stone-900 ${fontClass}`}
+      style={{ backgroundColor: business.brandSecondaryColor }}
+    >
       <MenuVisitBeacon slug={business.slug} />
-      <header className="relative overflow-hidden bg-[#183d32] text-white">
+      <header
+        className="relative overflow-hidden text-white"
+        style={{ backgroundColor: business.brandPrimaryColor }}
+      >
+        {coverImageUrl && (
+          <>
+            <Image
+              src={coverImageUrl}
+              alt=""
+              fill
+              priority
+              unoptimized
+              sizes="100vw"
+              className="object-cover opacity-25"
+            />
+            <div aria-hidden="true" className="absolute inset-0 bg-black/35" />
+          </>
+        )}
         <div className="absolute -right-24 -top-32 size-80 rounded-full border border-white/10" />
         <div className="absolute -right-4 -top-12 size-52 rounded-full border border-white/10" />
         <div className="relative mx-auto max-w-6xl px-5 pb-12 pt-5 sm:px-8 sm:pb-16">
@@ -113,21 +265,23 @@ export function PublicMenuView({
             </a>
             <nav aria-label={text.language} className="flex rounded-full bg-white/10 p-1 text-sm">
               <a
-                href={`/m/${encodeURIComponent(business.slug)}?lang=en`}
+                href={`${publicMenuPath}?lang=en`}
                 aria-current={language === 'en' ? 'page' : undefined}
                 className={`min-h-9 rounded-full px-3 py-2 font-medium transition ${
-                  language === 'en' ? 'bg-white text-[#183d32]' : 'text-white hover:bg-white/10'
+                  language === 'en' ? 'text-white' : 'text-white hover:bg-white/10'
                 }`}
+                style={language === 'en' ? { backgroundColor: business.brandAccentColor, color: business.brandPrimaryColor } : undefined}
               >
                 EN
               </a>
               <a
-                href={`/m/${encodeURIComponent(business.slug)}?lang=am`}
+                href={`${publicMenuPath}?lang=am`}
                 aria-current={language === 'am' ? 'page' : undefined}
                 lang="am"
                 className={`min-h-9 rounded-full px-3 py-2 font-medium transition ${
-                  language === 'am' ? 'bg-white text-[#183d32]' : 'text-white hover:bg-white/10'
+                  language === 'am' ? 'text-white' : 'text-white hover:bg-white/10'
                 }`}
+                style={language === 'am' ? { backgroundColor: business.brandAccentColor, color: business.brandPrimaryColor } : undefined}
               >
                 አማ
               </a>
@@ -152,7 +306,10 @@ export function PublicMenuView({
                 ✦
               </div>
             )}
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-200">
+            <p
+              className="text-xs font-semibold uppercase tracking-[0.24em]"
+              style={{ color: business.brandAccentColor }}
+            >
               {text.menu}
             </p>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-6xl">
@@ -163,10 +320,12 @@ export function PublicMenuView({
                 {localized(business.descriptionAm, business.descriptionEn, language)}
               </p>
             )}
-            <p className="mt-4 text-sm text-amber-100/90">{text.menuDescription}</p>
+            <p className="mt-4 text-sm text-amber-100/90">
+              {business.slogan || text.menuDescription}
+            </p>
           </div>
 
-          {(location || business.openingHoursText || phoneUrl || websiteUrl || business.email || whatsappUrl) && (
+          {(location || openingHoursText || phoneUrl || websiteUrl || contactEmail || whatsappUrl || facebookUrl || instagramUrl || tiktokUrl) && (
             <div className="mx-auto mt-9 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-xs text-white/80 sm:text-sm">
               {location && (
                 <span>
@@ -174,10 +333,10 @@ export function PublicMenuView({
                   {location}
                 </span>
               )}
-              {business.openingHoursText && (
+              {openingHoursText && (
                 <span>
                   <span className="font-semibold text-white">{text.hours}: </span>
-                  {business.openingHoursText}
+                  {openingHoursText}
                 </span>
               )}
               {phoneUrl && (
@@ -195,10 +354,10 @@ export function PublicMenuView({
                   WhatsApp
                 </a>
               )}
-              {business.email && (
+              {contactEmail && (
                 <a
                   className="underline decoration-white/30 underline-offset-4"
-                  href={`mailto:${encodeURIComponent(business.email)}`}
+                  href={`mailto:${encodeURIComponent(contactEmail)}`}
                 >
                   {text.email}
                 </a>
@@ -213,19 +372,60 @@ export function PublicMenuView({
                   {text.website}
                 </a>
               )}
+              {facebookUrl && (
+                <a className="underline decoration-white/30 underline-offset-4" href={facebookUrl} target="_blank" rel="noreferrer" aria-label={`${text.social}: Facebook`}>Facebook</a>
+              )}
+              {instagramUrl && (
+                <a className="underline decoration-white/30 underline-offset-4" href={instagramUrl} target="_blank" rel="noreferrer" aria-label={`${text.social}: Instagram`}>Instagram</a>
+              )}
+              {tiktokUrl && (
+                <a className="underline decoration-white/30 underline-offset-4" href={tiktokUrl} target="_blank" rel="noreferrer" aria-label={`${text.social}: TikTok`}>TikTok</a>
+              )}
             </div>
           )}
+          <div className="mx-auto mt-5 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-white/75">
+            <span>{localized(menu.menu.nameAm, menu.menu.nameEn, language)}</span>
+            {menu.menu.availability.length > 0 && (
+              <span>
+                {text.menuHours}:{' '}
+                {menu.menu.availability
+                  .filter((hours) => !hours.isClosed && hours.opensAt && hours.closesAt)
+                  .map((hours) => `${DAYS[hours.dayOfWeek]} ${hours.opensAt}–${hours.closesAt}`)
+                  .join(', ') || '—'}
+              </span>
+            )}
+          </div>
         </div>
       </header>
 
       <div id="menu" className="scroll-mt-24">
+        {menu.availableMenus.length > 1 && (
+          <nav aria-label={text.otherMenus} className="border-b border-stone-200 bg-white">
+            <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-5 py-3 sm:px-8">
+              {menu.availableMenus.map((availableMenu) => (
+                <a
+                  key={availableMenu.id}
+                  href={`/m/${encodeURIComponent(business.slug)}/${encodeURIComponent(availableMenu.slug)}?lang=${language}`}
+                  aria-current={availableMenu.id === menu.menu.id ? 'page' : undefined}
+                  className={`shrink-0 rounded-full border px-3 py-2 text-sm ${
+                    availableMenu.id === menu.menu.id
+                      ? 'border-[#183d32] bg-[#183d32] text-white'
+                      : 'border-stone-200 text-stone-700 hover:bg-stone-50'
+                  }`}
+                >
+                  {localized(availableMenu.nameAm, availableMenu.nameEn, language)}
+                </a>
+              ))}
+            </div>
+          </nav>
+        )}
         {categories.length > 0 && (
           <nav
             aria-label={text.categories}
             className="sticky top-0 z-10 border-b border-stone-200/80 bg-[#f7f5ef]/95 backdrop-blur"
           >
             <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-5 py-3.5 sm:px-8">
-              {categories.map((category, index) => (
+              {visibleCategories.map((category, index) => (
                 <a
                   key={`${category.nameEn}-${index}`}
                   href={`#category-${index}`}
@@ -245,8 +445,38 @@ export function PublicMenuView({
               <p className="mt-2 text-sm text-stone-600">{text.emptyDescription}</p>
             </section>
           ) : (
-            <div className="space-y-12 sm:space-y-16">
-              {categories.map((category, categoryIndex) => (
+            <div className="space-y-8 sm:space-y-10">
+              <div className="mx-auto max-w-2xl">
+                <label htmlFor="public-menu-search" className="block text-sm font-semibold text-stone-800">
+                  {text.search}
+                </label>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    id="public-menu-search"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={text.searchPlaceholder}
+                    className="min-h-12 min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 text-sm outline-none focus-visible:border-[#183d32] focus-visible:ring-3 focus-visible:ring-[#183d32]/15"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="min-h-11 rounded-full px-3 text-sm font-medium text-stone-600 underline underline-offset-2"
+                    >
+                      {text.clearSearch}
+                    </button>
+                  )}
+                </div>
+              </div>
+              {visibleCategories.length === 0 ? (
+                <p role="status" className="rounded-2xl border border-dashed border-stone-300 bg-white px-5 py-8 text-center text-sm text-stone-600">
+                  {text.noSearchResults}
+                </p>
+              ) : (
+              <div className="space-y-12 sm:space-y-16">
+              {visibleCategories.map((category, categoryIndex) => (
                 <section
                   id={`category-${categoryIndex}`}
                   key={`${category.nameEn}-${categoryIndex}`}
@@ -275,6 +505,14 @@ export function PublicMenuView({
                     <div className="grid gap-3 md:grid-cols-2">
                       {category.items.map((item, itemIndex) => {
                         const imageUrl = safeWebUrl(item.imageUrl);
+                        const now = Date.now();
+                        const isInSpecialWindow =
+                          (!item.availableFrom || new Date(item.availableFrom).getTime() <= now) &&
+                          (!item.availableUntil || new Date(item.availableUntil).getTime() > now);
+                        const specialLabel = isInSpecialWindow
+                          ? localized(item.specialLabelAm, item.specialLabelEn, language)
+                          : '';
+                        const discountedPrice = isInSpecialWindow ? item.specialPrice : null;
                         return (
                           <article
                             key={`${item.nameEn}-${itemIndex}`}
@@ -297,8 +535,13 @@ export function PublicMenuView({
                                 <h3 className="text-base font-semibold leading-6 text-stone-900 sm:text-lg">
                                   {localized(item.nameAm, item.nameEn, language)}
                                 </h3>
-                                <p className="shrink-0 pt-0.5 text-sm font-semibold text-[#183d32] sm:text-base">
-                                  {formatPrice(item.price, item.currency, language)}
+                                <p className="shrink-0 pt-0.5 text-right text-sm font-semibold text-[#183d32] sm:text-base">
+                                  {discountedPrice && (
+                                    <span className="mr-1 text-xs font-normal text-stone-500 line-through">
+                                      {formatPrice(item.price, item.currency, language)}
+                                    </span>
+                                  )}
+                                  {formatPrice(discountedPrice ?? item.price, item.currency, language)}
                                 </p>
                               </div>
                               {(item.descriptionEn || item.descriptionAm) && (
@@ -306,11 +549,71 @@ export function PublicMenuView({
                                   {localized(item.descriptionAm, item.descriptionEn, language)}
                                 </p>
                               )}
+                              {(item.isChefRecommended || specialLabel) && (
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {item.isChefRecommended && (
+                                    <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{text.chefRecommended}</span>
+                                  )}
+                                  {specialLabel && (
+                                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800">{specialLabel}</span>
+                                  )}
+                                </div>
+                              )}
+                              <div className="mt-2 space-y-1.5">
+                                {item.dietaryTags.length > 0 && (
+                                  <p className="text-xs text-stone-600">
+                                    <span className="font-semibold">{text.dietary}: </span>
+                                    {item.dietaryTags.map((tag) => dietaryLabels[tag]?.[language] ?? tag).join(' · ')}
+                                  </p>
+                                )}
+                                <p className="text-xs text-stone-600">
+                                  <span className="font-semibold">{text.allergens}: </span>
+                                  {item.allergens.length > 0
+                                    ? item.allergens.map((allergen) => allergenLabels[allergen]?.[language] ?? allergen).join(' · ')
+                                    : text.allergenInfoMissing}
+                                </p>
+                              </div>
+                              {item.ingredientsEn || item.ingredientsAm ? (
+                                <p className="mt-2 text-xs leading-5 text-stone-600">
+                                  <span className="font-semibold">{text.ingredients}: </span>
+                                  {localized(item.ingredientsAm, item.ingredientsEn, language)}
+                                </p>
+                              ) : null}
+                              {item.optionGroups.length > 0 && (
+                                <div className="mt-3 space-y-2 border-t border-stone-100 pt-2">
+                                  <p className="text-xs font-semibold text-stone-700">{text.choices}</p>
+                                  {item.optionGroups.map((group, groupIndex) => (
+                                    <div key={`${group.nameEn}-${groupIndex}`} className="text-xs text-stone-600">
+                                      <p className="font-medium text-stone-800">
+                                        {localized(group.nameAm, group.nameEn, language)}
+                                        {group.isRequired && <span className="ml-1 text-rose-700">· {text.required}</span>}
+                                      </p>
+                                      {group.options.length === 0 ? (
+                                        <p>{text.noChoices}</p>
+                                      ) : (
+                                        <p>
+                                          {group.options.map((option, optionIndex) => {
+                                            const delta = Number(option.priceDelta);
+                                            return (
+                                              <span key={`${option.nameEn}-${optionIndex}`}>
+                                                {optionIndex > 0 ? ' · ' : ''}
+                                                {localized(option.nameAm, option.nameEn, language)}
+                                                {delta > 0 ? ` (+${formatPrice(option.priceDelta, item.currency, language)} ${text.priceAdded})` : ''}
+                                              </span>
+                                            );
+                                          })}
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                               {!item.isAvailable && (
                                 <span className="mt-3 inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200">
                                   {text.unavailable}
                                 </span>
                               )}
+                              <AddToOrderButton item={item} language={language} />
                             </div>
                           </article>
                         );
@@ -323,6 +626,8 @@ export function PublicMenuView({
                   )}
                 </section>
               ))}
+              </div>
+              )}
             </div>
           )}
         </div>
@@ -336,5 +641,6 @@ export function PublicMenuView({
         {localized(business.nameAm, business.nameEn, language)}
       </footer>
     </main>
+    </GuestRequestProvider>
   );
 }

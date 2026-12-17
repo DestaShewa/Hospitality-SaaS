@@ -5,6 +5,7 @@ import { ArrowLeft, UtensilsCrossed } from 'lucide-react';
 import { requireAuthenticatedUser } from '@/modules/auth/session';
 import { requireBusinessContext } from '@/modules/tenancy/tenancy';
 import { CreateCategoryForm } from '@/components/dashboard/create-category-form';
+import { listBusinessMenus } from '@/modules/menu/menus-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,16 +15,21 @@ export const metadata: Metadata = {
 
 interface CreateCategoryPageProps {
   params: Promise<{ businessId: string }>;
+  searchParams: Promise<{ menuId?: string }>;
 }
 
-export default async function CreateCategoryPage({ params }: CreateCategoryPageProps) {
+export default async function CreateCategoryPage({
+  params,
+  searchParams,
+}: CreateCategoryPageProps) {
   const { user } = await requireAuthenticatedUser();
-  const { businessId } = await params;
-  const { business, role } = await requireBusinessContext(businessId, user.id);
-
-  if (role === 'STAFF') {
-    redirect(`/dashboard/${businessId}/menu/categories`);
-  }
+  const [{ businessId }, query] = await Promise.all([params, searchParams]);
+  const { business } = await requireBusinessContext(businessId, user.id);
+  const menus = await listBusinessMenus(businessId);
+  const selectedMenu = menus.find((menu) => menu.id === query.menuId)
+    ?? menus.find((menu) => menu.isDefault)
+    ?? menus[0];
+  if (!selectedMenu) redirect(`/dashboard/${businessId}/menus`);
 
   return (
     <div className="space-y-6 pb-16">
@@ -48,7 +54,11 @@ export default async function CreateCategoryPage({ params }: CreateCategoryPageP
         </div>
       </div>
 
-      <CreateCategoryForm businessId={businessId} />
+      <CreateCategoryForm
+        businessId={businessId}
+        menuId={selectedMenu.id}
+        hospitalityType={business.hospitalityType}
+      />
     </div>
   );
 }

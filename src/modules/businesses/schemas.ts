@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { hospitalityTypes } from './hospitality-types';
 
 export const updateBusinessProfileSchema = z.object({
+  hospitalityType: z.enum(hospitalityTypes).optional(),
   nameEn: z
     .string({
       error: 'Business English name is required',
@@ -72,6 +74,33 @@ export const updateBusinessProfileSchema = z.object({
     .refine((val) => !val || z.string().url().safeParse(val).success, {
       message: 'Please enter a valid website URL',
     }),
+  facebookUrl: z
+    .string()
+    .trim()
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .optional()
+    .refine((val) => !val || z.string().url().safeParse(val).success, {
+      message: 'Please enter a valid Facebook URL',
+    }),
+  instagramUrl: z
+    .string()
+    .trim()
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .optional()
+    .refine((val) => !val || z.string().url().safeParse(val).success, {
+      message: 'Please enter a valid Instagram URL',
+    }),
+  tiktokUrl: z
+    .string()
+    .trim()
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .optional()
+    .refine((val) => !val || z.string().url().safeParse(val).success, {
+      message: 'Please enter a valid TikTok URL',
+    }),
   addressEn: z
     .string()
     .trim()
@@ -107,6 +136,19 @@ export const updateBusinessProfileSchema = z.object({
     .transform((val) => (val === '' ? null : val))
     .nullable()
     .optional(),
+  timeZone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .refine((value) => {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: value });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'Use a valid IANA timezone.'),
   defaultLocale: z.enum(['EN', 'AM']).default('EN'),
 });
 

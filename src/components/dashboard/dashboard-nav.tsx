@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3,
+  ConciergeBell,
   Globe,
   LayoutDashboard,
   MessageSquareText,
@@ -40,6 +41,13 @@ export function DashboardNav({ businessId, businessSlug }: DashboardNavProps) {
       exact: true,
     },
     {
+      title: 'Menus',
+      href: `/dashboard/${businessId}/menus`,
+      icon: UtensilsCrossed,
+      badge: null,
+      exact: true,
+    },
+    {
       title: 'Menu Categories',
       href: `/dashboard/${businessId}/menu/categories`,
       icon: UtensilsCrossed,
@@ -72,6 +80,13 @@ export function DashboardNav({ businessId, businessSlug }: DashboardNavProps) {
       title: 'Customer Feedback',
       href: `/dashboard/${businessId}/feedback`,
       icon: MessageSquareText,
+      badge: null,
+      exact: false,
+    },
+    {
+      title: 'Guest Requests',
+      href: `/dashboard/${businessId}/requests`,
+      icon: ConciergeBell,
       badge: null,
       exact: false,
     },

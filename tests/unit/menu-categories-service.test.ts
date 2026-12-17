@@ -6,6 +6,7 @@ const createMock = vi.fn();
 const updateMock = vi.fn();
 const aggregateMock = vi.fn();
 const transactionMock = vi.fn();
+const menuFindFirstMock = vi.fn();
 
 vi.mock('server-only', () => ({}));
 
@@ -18,6 +19,7 @@ vi.mock('@/lib/db/prisma', () => ({
       update: (args: unknown) => updateMock(args),
       aggregate: (args: unknown) => aggregateMock(args),
     },
+    menu: { findFirst: (args: unknown) => menuFindFirstMock(args) },
     $transaction: (fn: (tx: unknown) => unknown) => transactionMock(fn),
   }),
 }));
@@ -46,6 +48,7 @@ describe('Menu Categories Service', () => {
     updateMock.mockReset();
     aggregateMock.mockReset();
     transactionMock.mockReset();
+    menuFindFirstMock.mockReset();
   });
 
   describe('listBusinessCategories', () => {
@@ -57,6 +60,14 @@ describe('Menu Categories Service', () => {
         where: {
           businessId,
           archivedAt: null,
+        },
+        include: {
+          menu: {
+            select: {
+              nameEn: true,
+              currency: true,
+            },
+          },
         },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       });
@@ -70,22 +81,22 @@ describe('Menu Categories Service', () => {
         where: {
           businessId,
         },
+        include: {
+          menu: {
+            select: {
+              nameEn: true,
+              currency: true,
+            },
+          },
+        },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       });
     });
   });
 
   describe('createCategory', () => {
-    it('rejects category creation by STAFF role', async () => {
-      await expect(
-        createCategory(businessId, userId, 'STAFF', {
-          nameEn: 'Appetizers',
-          isActive: true,
-        })
-      ).rejects.toThrow(CategoryForbiddenError);
-    });
-
     it('rejects duplicate category name in the same business', async () => {
+      menuFindFirstMock.mockResolvedValue({ id: 'menu-1' });
       findFirstMock.mockResolvedValue({ id: 'existing-id', nameEn: 'Appetizers' });
 
       await expect(
@@ -97,6 +108,7 @@ describe('Menu Categories Service', () => {
     });
 
     it('creates category with automatic sortOrder and audit log when authorized', async () => {
+      menuFindFirstMock.mockResolvedValue({ id: 'menu-1' });
       findFirstMock.mockResolvedValue(null);
       aggregateMock.mockResolvedValue({ _max: { sortOrder: 2 } });
 
@@ -119,7 +131,7 @@ describe('Menu Categories Service', () => {
         });
       });
 
-      const result = await createCategory(businessId, userId, 'OWNER', {
+      const result = await createCategory(businessId, userId, 'STAFF', {
         nameEn: 'Desserts',
         nameAm: 'ጣፋጭ ምግቦች',
         isActive: true,
@@ -129,6 +141,7 @@ describe('Menu Categories Service', () => {
       expect(categoryCreateMock).toHaveBeenCalledWith({
         data: {
           businessId,
+          menuId: 'menu-1',
           nameEn: 'Desserts',
           nameAm: 'ጣፋጭ ምግቦች',
           descriptionEn: undefined,
@@ -148,12 +161,6 @@ describe('Menu Categories Service', () => {
   });
 
   describe('updateCategory', () => {
-    it('rejects updates by STAFF role', async () => {
-      await expect(
-        updateCategory(businessId, categoryId, userId, 'STAFF', { nameEn: 'New Name' })
-      ).rejects.toThrow(CategoryForbiddenError);
-    });
-
     it('throws CategoryNotFoundError if category belongs to another business (cross-business isolation)', async () => {
       findFirstMock.mockResolvedValue(null);
 
@@ -197,7 +204,7 @@ describe('Menu Categories Service', () => {
         });
       });
 
-      const result = await updateCategory(businessId, categoryId, userId, 'OWNER', {
+      const result = await updateCategory(businessId, categoryId, userId, 'STAFF', {
         nameEn: 'Cold Beverages',
         isActive: false,
         isPublished: true,
@@ -216,12 +223,6 @@ describe('Menu Categories Service', () => {
   });
 
   describe('reorderCategories', () => {
-    it('rejects reordering by STAFF', async () => {
-      await expect(
-        reorderCategories(businessId, userId, 'STAFF', [{ id: categoryId, sortOrder: 0 }])
-      ).rejects.toThrow(CategoryForbiddenError);
-    });
-
     it('rejects reordering if any category belongs to a different business', async () => {
       findManyMock.mockResolvedValue([{ id: categoryId }]); // only 1 found out of 2 requested
 
@@ -246,7 +247,7 @@ describe('Menu Categories Service', () => {
         });
       });
 
-      await reorderCategories(businessId, userId, 'OWNER', [{ id: categoryId, sortOrder: 5 }]);
+      await reorderCategories(businessId, userId, 'STAFF', [{ id: categoryId, sortOrder: 5 }]);
 
       expect(categoryUpdateMock).toHaveBeenCalledWith({
         where: { id: categoryId },
@@ -261,12 +262,6 @@ describe('Menu Categories Service', () => {
   });
 
   describe('archiveCategory', () => {
-    it('rejects archiving by STAFF', async () => {
-      await expect(archiveCategory(businessId, categoryId, userId, 'STAFF')).rejects.toThrow(
-        CategoryForbiddenError
-      );
-    });
-
     it('throws CategoryNotFoundError when category does not belong to business', async () => {
       findFirstMock.mockResolvedValue(null);
 
@@ -293,7 +288,7 @@ describe('Menu Categories Service', () => {
         });
       });
 
-      const result = await archiveCategory(businessId, categoryId, userId, 'OWNER');
+      const result = await archiveCategory(businessId, categoryId, userId, 'STAFF');
 
       expect(result.isActive).toBe(false);
       expect(categoryUpdateMock).toHaveBeenCalledWith({

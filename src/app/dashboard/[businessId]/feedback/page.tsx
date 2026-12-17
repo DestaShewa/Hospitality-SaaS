@@ -54,7 +54,6 @@ export default async function FeedbackPlaceholderPage({
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
         }))}
-        userRole={role}
         summary={data.summary}
         filter={filter}
         page={data.pagination.page}

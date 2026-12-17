@@ -4,7 +4,6 @@ import { requireBusinessContext } from '@/modules/tenancy/tenancy';
 import { updateBusinessProfileSchema } from '@/modules/businesses/schemas';
 import {
   updateBusinessProfile,
-  BusinessForbiddenError,
   BusinessConflictError,
 } from '@/modules/businesses/service';
 
@@ -19,7 +18,7 @@ export async function PUT(
     }
 
     const { businessId } = await params;
-    const { role } = await requireBusinessContext(businessId, session.user.id);
+    await requireBusinessContext(businessId, session.user.id);
 
     const body = await request.json();
     const parsed = updateBusinessProfileSchema.safeParse(body);
@@ -29,18 +28,10 @@ export async function PUT(
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
-    const updated = await updateBusinessProfile(
-      businessId,
-      session.user.id,
-      role,
-      parsed.data
-    );
+    const updated = await updateBusinessProfile(businessId, session.user.id, parsed.data);
 
     return NextResponse.json({ success: true, business: updated });
   } catch (error: unknown) {
-    if (error instanceof BusinessForbiddenError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
     if (error instanceof BusinessConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }

@@ -10,7 +10,6 @@ const membershipCreate = vi.fn();
 const invitationFindFirst = vi.fn();
 const invitationFindUnique = vi.fn();
 const invitationFindMany = vi.fn();
-const invitationCreate = vi.fn();
 const invitationUpdateMany = vi.fn();
 const invitationUpdate = vi.fn();
 const auditCreate = vi.fn();
@@ -18,6 +17,8 @@ const transaction = vi.fn();
 const businessFindUnique = vi.fn();
 const userFindFirst = vi.fn();
 const userFindMany = vi.fn();
+const userCreate = vi.fn();
+const accountCreate = vi.fn();
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/db/prisma', () => ({
@@ -26,7 +27,9 @@ vi.mock('@/lib/db/prisma', () => ({
     user: {
       findFirst: userFindFirst,
       findMany: userFindMany,
+      create: userCreate,
     },
+    account: { create: accountCreate },
     businessMembership: {
       findFirst: membershipFindFirst,
       findUnique: membershipFindUnique,
@@ -40,7 +43,6 @@ vi.mock('@/lib/db/prisma', () => ({
       findFirst: invitationFindFirst,
       findUnique: invitationFindUnique,
       findMany: invitationFindMany,
-      create: invitationCreate,
       updateMany: invitationUpdateMany,
       update: invitationUpdate,
     },
@@ -55,10 +57,9 @@ import {
   InvitationInvalidError,
   acceptBusinessInvitation,
   changeBusinessMembershipRole,
-  createBusinessInvitation,
+  createBusinessAccount,
   listBusinessStaff,
   removeBusinessMembership,
-  registerInvitedUser,
   revokeBusinessInvitation,
   updateBusinessMembership,
 } from '@/modules/staff/staff-service';
@@ -68,62 +69,68 @@ describe('Staff and invitation service', () => {
     vi.clearAllMocks();
   });
 
-  it('limits owner and manager invitations to roles below their own', async () => {
+  it('lets only owners create member accounts and stores only a hashed initial password', async () => {
+    await expect(
+      createBusinessAccount('business-a', 'manager-a', 'MANAGER', {
+        name: 'New Staff',
+        email: 'staff@example.com',
+        password: 'initial-secret',
+        role: 'STAFF',
+      })
+    ).rejects.toBeInstanceOf(StaffForbiddenError);
+    expect(userFindFirst).not.toHaveBeenCalled();
+
     businessFindUnique.mockResolvedValue({ status: 'ACTIVE' });
     userFindFirst.mockResolvedValue(null);
-    membershipFindFirst.mockResolvedValue(null);
-    invitationFindFirst.mockResolvedValue(null);
-    invitationCreate.mockResolvedValue({
-      id: 'invitation-1',
-      email: 'manager@example.com',
-      role: 'MANAGER',
-      status: 'PENDING',
-      expiresAt: new Date(),
+    userCreate.mockResolvedValue({
+      id: 'user-new',
+      name: 'New Staff',
+      email: 'staff@example.com',
+    });
+    membershipCreate.mockResolvedValue({
+      id: 'membership-new',
+      role: 'STAFF',
+      displayName: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      user: { id: 'user-new', name: 'New Staff', email: 'staff@example.com' },
+    });
+    const tx = {
+      user: { create: userCreate },
+      account: { create: accountCreate },
+      businessMembership: { create: membershipCreate },
+      auditLog: { create: auditCreate },
+    };
+    transaction.mockImplementation(async (callback) => callback(tx));
+
+    const membership = await createBusinessAccount('business-a', 'owner-a', 'OWNER', {
+      name: 'New Staff',
+      email: 'staff@example.com',
+      password: 'initial-secret',
+      role: 'STAFF',
     });
 
-    const created = await createBusinessInvitation(
-      'business-a',
-      'owner-a',
-      'OWNER',
-      { email: 'manager@example.com', role: 'MANAGER' }
-    );
-    expect(created.token).toHaveLength(43);
-    expect(invitationCreate).toHaveBeenCalled();
-
-    await expect(
-      createBusinessInvitation('business-a', 'owner-a', 'OWNER', {
-        email: 'another-owner@example.com',
-        role: 'OWNER',
-      })
-    ).rejects.toBeInstanceOf(StaffForbiddenError);
-
-    await expect(
-      createBusinessInvitation('business-a', 'manager-a', 'MANAGER', {
-        email: 'owner@example.com',
-        role: 'OWNER',
-      })
-    ).rejects.toBeInstanceOf(StaffForbiddenError);
-  });
-
-  it('rejects existing memberships and duplicate pending invitations', async () => {
-    businessFindUnique.mockResolvedValue({ status: 'ACTIVE' });
-    userFindFirst.mockResolvedValue(null);
-    membershipFindFirst.mockResolvedValue({ id: 'membership-1' });
-    await expect(
-      createBusinessInvitation('business-a', 'owner-a', 'OWNER', {
-        email: 'member@example.com',
-        role: 'STAFF',
-      })
-    ).rejects.toBeInstanceOf(StaffConflictError);
-
-    membershipFindFirst.mockResolvedValue(null);
-    invitationFindFirst.mockResolvedValue({ id: 'invitation-1' });
-    await expect(
-      createBusinessInvitation('business-a', 'owner-a', 'OWNER', {
-        email: 'pending@example.com',
-        role: 'STAFF',
-      })
-    ).rejects.toBeInstanceOf(StaffConflictError);
+    expect(membership).toMatchObject({ id: 'membership-new', role: 'STAFF' });
+    expect(userCreate).toHaveBeenCalledWith({
+      data: {
+        email: 'staff@example.com',
+        name: 'New Staff',
+        createdById: 'owner-a',
+      },
+      select: { id: true, name: true, email: true },
+    });
+    expect(accountCreate).toHaveBeenCalledWith({
+      data: {
+        accountId: 'user-new',
+        providerId: 'credential',
+        userId: 'user-new',
+        password: expect.not.stringContaining('initial-secret'),
+      },
+    });
+    expect(auditCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        metadata: { email: 'staff@example.com', role: 'STAFF' },
+      }),
+    });
   });
 
   it('prevents managers from revoking manager or owner invitations', async () => {
@@ -314,7 +321,7 @@ describe('Staff and invitation service', () => {
     ).rejects.toBeInstanceOf(InvitationInvalidError);
   });
 
-  it('revokes invitations only in the tenant and enforces manager role limits', async () => {
+  it('allows only owners to revoke invitations, scoped to the tenant', async () => {
     invitationFindFirst.mockResolvedValue({
       id: 'invitation-1',
       businessId: 'business-a',
@@ -329,13 +336,16 @@ describe('Staff and invitation service', () => {
     );
     invitationUpdateMany.mockResolvedValue({ count: 1 });
 
-    await revokeBusinessInvitation('business-a', 'invitation-1', 'manager-a', 'MANAGER');
+    await expect(
+      revokeBusinessInvitation('business-a', 'invitation-1', 'manager-a', 'MANAGER')
+    ).rejects.toBeInstanceOf(StaffForbiddenError);
+    await revokeBusinessInvitation('business-a', 'invitation-1', 'owner-a', 'OWNER');
     expect(invitationFindFirst).toHaveBeenCalledWith({
       where: { id: 'invitation-1', businessId: 'business-a' },
     });
   });
 
-  it('allows managers to update only the business-scoped display name of staff', async () => {
+  it('restricts account updates to owners', async () => {
     membershipFindFirst.mockResolvedValue({
       id: 'membership-staff',
       userId: 'staff-a',
@@ -356,11 +366,19 @@ describe('Staff and invitation service', () => {
       displayName: 'Front Desk',
     });
 
-    const updated = await updateBusinessMembership(
+    await expect(updateBusinessMembership(
       'business-a',
       'membership-staff',
       'manager-a',
       'MANAGER',
+      { displayName: 'Front Desk' }
+    )).rejects.toBeInstanceOf(StaffForbiddenError);
+
+    const updated = await updateBusinessMembership(
+      'business-a',
+      'membership-staff',
+      'owner-a',
+      'OWNER',
       { displayName: 'Front Desk' }
     );
     expect(updated.displayName).toBe('Front Desk');
@@ -420,55 +438,4 @@ describe('Staff and invitation service', () => {
     expect(data.invitations.map(({ email }) => email)).toEqual(['staff@example.com']);
   });
 
-  it('creates new accounts only through a valid single-use invite and stores a hash', async () => {
-    invitationFindUnique.mockResolvedValue({
-      id: 'invitation-1',
-      businessId: 'business-a',
-      invitedById: 'owner-a',
-      email: 'new-staff@example.com',
-      role: 'STAFF',
-      status: 'PENDING',
-      expiresAt: new Date(Date.now() + 60_000),
-    });
-    userFindFirst.mockResolvedValue(null);
-    const userCreate = vi.fn().mockResolvedValue({ id: 'new-user' });
-    const accountCreate = vi.fn();
-    const txMembershipCreate = vi.fn();
-    const invitationClaim = vi.fn().mockResolvedValue({ count: 1 });
-    transaction.mockImplementation(async (callback) =>
-      callback({
-        invitation: { updateMany: invitationClaim },
-        user: { create: userCreate },
-        account: { create: accountCreate },
-        businessMembership: { create: txMembershipCreate },
-        auditLog: { create: auditCreate },
-      })
-    );
-
-    await registerInvitedUser(
-      'd'.repeat(43),
-      { name: 'New Staff', password: 'TestPassword123!' }
-    );
-
-    expect(userCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        email: 'new-staff@example.com',
-        name: 'New Staff',
-        emailVerified: true,
-        createdById: 'owner-a',
-      }),
-      select: { id: true },
-    });
-    expect(accountCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        accountId: 'new-user',
-        providerId: 'credential',
-        userId: 'new-user',
-        password: expect.not.stringContaining('TestPassword123!'),
-      }),
-    });
-    expect(txMembershipCreate).toHaveBeenCalledWith({
-      data: { businessId: 'business-a', userId: 'new-user', role: 'STAFF' },
-    });
-  });
 });

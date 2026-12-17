@@ -6,27 +6,14 @@ import { BusinessStatusIndicator } from '@/components/platform/status-indicator'
 import { getPlatformAdminContext } from '@/modules/admin/authz';
 import { getPlatformBusinessDetail } from '@/modules/admin/service';
 import { SubscriptionManager } from '@/components/platform/subscription-manager';
+import { PlatformBusinessBrandingForm } from '@/components/platform/platform-business-branding-form';
+import { formatPlatformDateTime } from '@/lib/platform-date-format';
 
 export const dynamic = 'force-dynamic';
 
 interface BusinessDetailsPageProps {
   params: Promise<{ businessId: string }>;
   searchParams: Promise<{ created?: string | string[] }>;
-}
-
-function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return '—';
-  }
-
-  return new Intl.DateTimeFormat('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
 }
 
 export default async function PlatformBusinessDetailPage({
@@ -53,17 +40,17 @@ export default async function PlatformBusinessDetailPage({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-stone-500">
-          <Link href="/platform" className="hover:text-stone-900">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Link href="/platform" className="hover:text-foreground">
             Businesses
           </Link>
           <ChevronRight className="size-3.5" aria-hidden="true" />
-          <span className="font-medium text-stone-900">{business.nameEn}</span>
+          <span className="font-medium text-foreground">{business.nameEn}</span>
         </nav>
 
         <Link
           href="/platform"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition hover:bg-stone-100 hover:text-stone-900"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition hover:bg-muted hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           <span>Back to Businesses</span>
@@ -73,26 +60,26 @@ export default async function PlatformBusinessDetailPage({
       {justCreated ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300"
         >
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-800 dark:text-emerald-300" aria-hidden="true" />
           <div>
             <p className="font-medium">Business onboarded and owner assigned.</p>
-            <p className="mt-0.5 text-xs text-emerald-800">
+            <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
               The tenant workspace and owner membership have been persisted atomically.
             </p>
           </div>
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-stone-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-stone-200 px-6 py-5 sm:flex-row sm:items-start sm:justify-between">
+      <section className="rounded-xl border border-border bg-card">
+        <div className="flex flex-col gap-3 border-b border-border px-6 py-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
               {business.nameEn}
             </h1>
             {business.nameAm ? (
-              <p className="mt-1 text-sm text-stone-600" lang="am">
+              <p className="mt-1 text-sm text-muted-foreground" lang="am">
                 {business.nameAm}
               </p>
             ) : null}
@@ -103,54 +90,81 @@ export default async function PlatformBusinessDetailPage({
 
         <dl className="grid gap-5 px-6 py-6 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wider text-stone-500">
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               URL Slug
             </dt>
-            <dd className="mt-1 font-mono text-sm text-stone-900">/{business.slug}</dd>
+            <dd className="mt-1 font-mono text-sm text-foreground">/{business.slug}</dd>
           </div>
 
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wider text-stone-500">
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Business Category
+            </dt>
+            <dd className="mt-1 text-sm text-foreground">{business.businessType}</dd>
+          </div>
+
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Hospitality Type
+            </dt>
+            <dd className="mt-1 text-sm text-foreground">{business.hospitalityType}</dd>
+          </div>
+
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Default Language
             </dt>
-            <dd className="mt-1 text-sm text-stone-900">
+            <dd className="mt-1 text-sm text-foreground">
               {business.defaultLocale === 'AM' ? 'Amharic (AM)' : 'English (EN)'}
             </dd>
           </div>
 
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wider text-stone-500">
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Created At
             </dt>
-            <dd className="mt-1 font-mono text-sm tabular-nums text-stone-900">
-              {formatDateTime(business.createdAt)}
+            <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
+              {formatPlatformDateTime(business.createdAt)}
             </dd>
           </div>
 
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wider text-stone-500">Phone</dt>
-            <dd className="mt-1 text-sm text-stone-900">{business.phone ?? '—'}</dd>
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Phone</dt>
+            <dd className="mt-1 text-sm text-foreground">{business.phone ?? '—'}</dd>
           </div>
 
           <div className="sm:col-span-2">
-            <dt className="text-xs font-medium uppercase tracking-wider text-stone-500">
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Location / Address
             </dt>
-            <dd className="mt-1 text-sm text-stone-900">{business.addressEn ?? '—'}</dd>
+            <dd className="mt-1 text-sm text-foreground">{business.addressEn ?? '—'}</dd>
           </div>
 
           {business.descriptionEn ? (
             <div className="sm:col-span-2 lg:col-span-3">
-              <dt className="text-xs font-medium uppercase tracking-wider text-stone-500">
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Description
               </dt>
-              <dd className="mt-1 text-sm leading-relaxed text-stone-700">
+              <dd className="mt-1 text-sm leading-relaxed text-foreground">
                 {business.descriptionEn}
               </dd>
             </div>
           ) : null}
         </dl>
       </section>
+
+      <PlatformBusinessBrandingForm
+        business={{
+          id: business.id,
+          businessType: business.businessType,
+          logoUrl: business.logoUrl,
+          slogan: business.slogan,
+          brandPrimaryColor: business.brandPrimaryColor,
+          brandSecondaryColor: business.brandSecondaryColor,
+          brandAccentColor: business.brandAccentColor,
+          brandFont: business.brandFont,
+        }}
+      />
 
       <SubscriptionManager
         businessId={business.id}
@@ -159,28 +173,28 @@ export default async function PlatformBusinessDetailPage({
         suspensionReason={business.suspensionReason}
       />
 
-      <section className="rounded-xl border border-stone-200 bg-white">
-        <div className="flex items-center gap-2 border-b border-stone-200 px-6 py-4">
-          <UserCheck className="size-4 text-stone-500" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-stone-900">Assigned Owner Account</h2>
+      <section className="rounded-xl border border-border bg-card">
+        <div className="flex items-center gap-2 border-b border-border px-6 py-4">
+          <UserCheck className="size-4 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-foreground">Assigned Owner Account</h2>
         </div>
 
         {business.owners.length === 0 ? (
-          <p className="px-6 py-5 text-sm text-stone-600">
+          <p className="px-6 py-5 text-sm text-muted-foreground">
             No owner membership is currently assigned to this business.
           </p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-border">
             {business.owners.map((owner) => (
               <li
                 key={owner.id}
                 className="flex flex-col gap-1 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="text-sm font-medium text-stone-900">{owner.name}</p>
-                  <p className="text-xs text-stone-600">{owner.email}</p>
+                  <p className="text-sm font-medium text-foreground">{owner.name}</p>
+                  <p className="text-xs text-muted-foreground">{owner.email}</p>
                 </div>
-                <span className="font-mono text-xs font-medium uppercase tracking-wider text-stone-500">
+                <span className="font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   OWNER
                 </span>
               </li>

@@ -79,7 +79,7 @@ export default async function BusinessDashboardPage({ params }: BusinessDashboar
     },
     {
       title: 'Staff Management',
-      description: 'Invite managers and staff members with secure 7-day tokenized invitation links.',
+      description: 'Create and manage manager and staff accounts. Account creation is owner-only.',
       href: `/dashboard/${businessId}/staff`,
       icon: Users,
       slice: 'Slice 11',

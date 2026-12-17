@@ -7,6 +7,7 @@ import {
   createCategory,
   CategoryForbiddenError,
   CategoryConflictError,
+  CategoryMenuMismatchError,
 } from '@/modules/menu/categories-service';
 
 export async function GET(
@@ -24,8 +25,9 @@ export async function GET(
 
     const { searchParams } = new URL(request.url);
     const includeArchived = searchParams.get('includeArchived') === 'true';
+    const menuId = searchParams.get('menuId') ?? undefined;
 
-    const categories = await listBusinessCategories(businessId, includeArchived);
+    const categories = await listBusinessCategories(businessId, includeArchived, menuId);
     return NextResponse.json({ success: true, categories });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Internal server error';
@@ -62,6 +64,9 @@ export async function POST(
     }
     if (error instanceof CategoryConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof CategoryMenuMismatchError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
     const message = error instanceof Error ? error.message : 'Internal server error';
     return NextResponse.json({ error: message }, { status: 500 });

@@ -21,11 +21,7 @@ interface CreateMenuItemPageProps {
 export default async function CreateMenuItemPage({ params }: CreateMenuItemPageProps) {
   const { user } = await requireAuthenticatedUser();
   const { businessId } = await params;
-  const { business, role } = await requireBusinessContext(businessId, user.id);
-
-  if (role === 'STAFF') {
-    redirect(`/dashboard/${businessId}/menu/items`);
-  }
+  const { business } = await requireBusinessContext(businessId, user.id);
 
   const categories = await listBusinessCategories(businessId, false);
 
@@ -33,6 +29,8 @@ export default async function CreateMenuItemPage({ params }: CreateMenuItemPageP
     id: c.id,
     nameEn: c.nameEn,
     nameAm: c.nameAm ?? null,
+    menuNameEn: c.menu.nameEn,
+    currency: c.menu.currency,
   }));
 
   return (

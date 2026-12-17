@@ -1,10 +1,11 @@
 import 'server-only';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import { getPrismaClient } from '@/lib/db/prisma';
-import type { CreateInvitationInput, UpdateMembershipInput } from './staff-schemas';
-
-export const INVITATION_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+import type {
+  CreateBusinessAccountInput,
+  UpdateMembershipInput,
+} from './staff-schemas';
 
 export class StaffForbiddenError extends Error {}
 export class StaffConflictError extends Error {}
@@ -18,13 +19,13 @@ function hashInvitationToken(token: string) {
 function canAssignRole(actorRole: string, requestedRole: string) {
   if (actorRole === 'PLATFORM_ADMIN') return true;
   if (actorRole === 'OWNER') return requestedRole === 'MANAGER' || requestedRole === 'STAFF';
-  return actorRole === 'MANAGER' && requestedRole === 'STAFF';
+  return false;
 }
 
 function canManageMembership(actorRole: string, targetRole: string) {
   if (actorRole === 'PLATFORM_ADMIN') return true;
   if (actorRole === 'OWNER') return targetRole === 'MANAGER' || targetRole === 'STAFF';
-  return actorRole === 'MANAGER' && targetRole === 'STAFF';
+  return false;
 }
 
 export async function listBusinessStaff(
@@ -92,14 +93,14 @@ export async function listBusinessStaff(
   };
 }
 
-export async function createBusinessInvitation(
+export async function createBusinessAccount(
   businessId: string,
-  inviterId: string,
+  ownerId: string,
   actorRole: string,
-  input: CreateInvitationInput
+  input: CreateBusinessAccountInput
 ) {
-  if (!canAssignRole(actorRole, input.role)) {
-    throw new StaffForbiddenError('You are not authorized to assign that role.');
+  if (actorRole !== 'OWNER') {
+    throw new StaffForbiddenError('Only the business owner can create team accounts.');
   }
 
   const prisma = getPrismaClient();
@@ -113,60 +114,72 @@ export async function createBusinessInvitation(
 
   const existingUser = await prisma.user.findFirst({
     where: { email: { equals: input.email, mode: 'insensitive' } },
-    select: { id: true, isPlatformAdmin: true, disabledAt: true },
-  });
-  if (existingUser?.isPlatformAdmin) {
-    throw new StaffConflictError('Platform administrator accounts cannot be added to business roles.');
-  }
-  if (existingUser?.disabledAt) {
-    throw new StaffConflictError('This account is deactivated. A platform administrator must reactivate it first.');
-  }
-
-  const existingMembership = await prisma.businessMembership.findFirst({
-    where: {
-      businessId,
-      user: { email: { equals: input.email, mode: 'insensitive' } },
-    },
     select: { id: true },
   });
-  if (existingMembership) {
-    throw new StaffConflictError('This person is already a member of the business.');
+  if (existingUser) {
+    throw new StaffConflictError('An account already exists for this email.');
   }
 
-  const pendingInvitation = await prisma.invitation.findFirst({
-    where: { businessId, email: input.email, status: 'PENDING' },
-    select: { id: true },
-  });
-  if (pendingInvitation) {
-    throw new StaffConflictError('A pending invitation already exists for this email.');
+  const password = await hashPassword(input.password);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: input.email,
+          name: input.name,
+          createdById: ownerId,
+        },
+        select: { id: true, name: true, email: true },
+      });
+
+      await tx.account.create({
+        data: {
+          accountId: user.id,
+          providerId: 'credential',
+          userId: user.id,
+          password,
+        },
+      });
+
+      const membership = await tx.businessMembership.create({
+        data: {
+          businessId,
+          userId: user.id,
+          role: input.role,
+        },
+        select: {
+          id: true,
+          role: true,
+          displayName: true,
+          createdAt: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: ownerId,
+          businessId,
+          action: 'BUSINESS_MEMBER_ACCOUNT_CREATED',
+          targetType: 'BusinessMembership',
+          targetId: membership.id,
+          metadata: { email: user.email, role: membership.role },
+        },
+      });
+
+      return membership;
+    }, { isolationLevel: 'Serializable' });
+  } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 'P2002'
+    ) {
+      throw new StaffConflictError('An account already exists for this email.');
+    }
+    throw error;
   }
-
-  const token = randomBytes(32).toString('base64url');
-  const expiresAt = new Date(Date.now() + INVITATION_EXPIRY_MS);
-  const invitation = await prisma.invitation.create({
-    data: {
-      businessId,
-      invitedById: inviterId,
-      email: input.email,
-      role: input.role,
-      status: 'PENDING',
-      tokenHash: hashInvitationToken(token),
-      expiresAt,
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      actorUserId: inviterId,
-      businessId,
-      action: 'BUSINESS_INVITATION_CREATED',
-      targetType: 'Invitation',
-      targetId: invitation.id,
-      metadata: { email: input.email, role: input.role },
-    },
-  });
-
-  return { invitation, token };
 }
 
 export async function revokeBusinessInvitation(
@@ -344,98 +357,6 @@ export async function removeBusinessMembership(
       },
     });
   }, { isolationLevel: 'Serializable' });
-}
-
-export async function registerInvitedUser(
-  rawToken: string,
-  input: { name: string; password: string }
-) {
-  if (!rawToken || rawToken.length < 32 || rawToken.length > 128) {
-    throw new InvitationInvalidError('Invalid invitation.');
-  }
-
-  const prisma = getPrismaClient();
-  const tokenHash = hashInvitationToken(rawToken);
-  const invitation = await prisma.invitation.findUnique({ where: { tokenHash } });
-  if (!invitation) throw new InvitationInvalidError('Invalid invitation.');
-  if (invitation.status !== 'PENDING') {
-    throw new InvitationInvalidError('This invitation is no longer pending.');
-  }
-  if (invitation.expiresAt <= new Date()) {
-    await prisma.invitation.update({
-      where: { id: invitation.id },
-      data: { status: 'EXPIRED' },
-    });
-    throw new InvitationInvalidError('This invitation has expired.');
-  }
-
-  const existingUser = await prisma.user.findFirst({
-    where: { email: { equals: invitation.email, mode: 'insensitive' } },
-    select: { id: true },
-  });
-  if (existingUser) {
-    throw new StaffConflictError('An account already exists for this email. Sign in to accept the invitation.');
-  }
-
-  const passwordHash = await hashPassword(input.password);
-  try {
-    return await prisma.$transaction(async (tx) => {
-      const claimed = await tx.invitation.updateMany({
-        where: { id: invitation.id, status: 'PENDING', expiresAt: { gt: new Date() } },
-        data: { status: 'ACCEPTED', acceptedAt: new Date() },
-      });
-      if (claimed.count !== 1) {
-        throw new InvitationInvalidError('This invitation was already used.');
-      }
-
-      const user = await tx.user.create({
-        data: {
-          email: invitation.email,
-          name: input.name.trim(),
-          emailVerified: true,
-          createdById: invitation.invitedById,
-        },
-        select: { id: true },
-      });
-      await tx.account.create({
-        data: {
-          accountId: user.id,
-          providerId: 'credential',
-          userId: user.id,
-          password: passwordHash,
-        },
-      });
-      await tx.businessMembership.create({
-        data: {
-          businessId: invitation.businessId,
-          userId: user.id,
-          role: invitation.role,
-        },
-      });
-      await tx.auditLog.create({
-        data: {
-          actorUserId: user.id,
-          businessId: invitation.businessId,
-          action: 'BUSINESS_INVITATION_ACCEPTED',
-          targetType: 'Invitation',
-          targetId: invitation.id,
-          metadata: { role: invitation.role, accountCreated: true },
-        },
-      });
-
-      return { businessId: invitation.businessId, email: invitation.email };
-    });
-  } catch (error) {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      error.code === 'P2002'
-    ) {
-      throw new StaffConflictError('An account already exists for this email. Sign in to accept the invitation.');
-    }
-    throw error;
-  }
 }
 
 export async function acceptBusinessInvitation(rawToken: string, user: {

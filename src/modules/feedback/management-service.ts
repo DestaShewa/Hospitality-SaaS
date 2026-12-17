@@ -79,13 +79,9 @@ export async function updateBusinessFeedbackStatus(
   businessId: string,
   feedbackId: string,
   userId: string,
-  role: string,
+  _role: string,
   input: UpdateFeedbackStatusInput
 ) {
-  if (role === 'STAFF') {
-    throw new FeedbackForbiddenError();
-  }
-
   const prisma = getPrismaClient();
   const existing = await prisma.feedback.findFirst({
     where: { id: feedbackId, businessId },

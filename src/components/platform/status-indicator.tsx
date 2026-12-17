@@ -7,17 +7,17 @@ const STATUS_META: Record<
   ACTIVE: {
     label: 'Active',
     dotClass: 'bg-emerald-600',
-    textClass: 'text-emerald-800',
+    textClass: 'text-emerald-800 dark:text-emerald-300',
   },
   DRAFT: {
     label: 'Draft',
     dotClass: 'bg-amber-600',
-    textClass: 'text-amber-800',
+    textClass: 'text-amber-800 dark:text-amber-300',
   },
   SUSPENDED: {
     label: 'Suspended',
     dotClass: 'bg-rose-600',
-    textClass: 'text-rose-800',
+    textClass: 'text-destructive',
   },
 };
 

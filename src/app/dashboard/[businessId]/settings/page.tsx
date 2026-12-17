@@ -17,7 +17,7 @@ interface SettingsPageProps {
 export default async function SettingsPage({ params }: SettingsPageProps) {
   const { user } = await requireAuthenticatedUser();
   const { businessId } = await params;
-  const { business, role } = await requireBusinessContext(businessId, user.id);
+  const { business } = await requireBusinessContext(businessId, user.id);
 
   return (
     <div className="space-y-8 pb-16">
@@ -39,6 +39,7 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
       <ProfileForm
         business={{
           id: business.id,
+          hospitalityType: business.hospitalityType,
           slug: business.slug,
           nameEn: business.nameEn,
           nameAm: business.nameAm ?? null,
@@ -48,15 +49,18 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
           email: business.email ?? null,
           whatsapp: business.whatsapp ?? null,
           website: business.website ?? null,
+          facebookUrl: business.facebookUrl ?? null,
+          instagramUrl: business.instagramUrl ?? null,
+          tiktokUrl: business.tiktokUrl ?? null,
           addressEn: business.addressEn ?? null,
           addressAm: business.addressAm ?? null,
           city: business.city ?? null,
           country: business.country ?? null,
           openingHoursText: business.openingHoursText ?? null,
+          timeZone: business.timeZone,
           defaultLocale: business.defaultLocale as 'EN' | 'AM',
           status: business.status,
         }}
-        userRole={role}
       />
     </div>
   );

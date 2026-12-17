@@ -8,12 +8,20 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import type { HospitalityType } from '@prisma/client';
+import { categoryStarterTemplates } from '@/modules/menu/category-templates';
 
 interface CreateCategoryFormProps {
   businessId: string;
+  menuId: string;
+  hospitalityType: HospitalityType;
 }
 
-export function CreateCategoryForm({ businessId }: CreateCategoryFormProps) {
+export function CreateCategoryForm({
+  businessId,
+  menuId,
+  hospitalityType,
+}: CreateCategoryFormProps) {
   const router = useRouter();
   const [formData, setFormData] = useState({
     nameEn: '',
@@ -37,7 +45,7 @@ export function CreateCategoryForm({ businessId }: CreateCategoryFormProps) {
       const res = await fetch(`/api/dashboard/${businessId}/menu/categories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, menuId }),
       });
 
       const data = await res.json();
@@ -45,7 +53,7 @@ export function CreateCategoryForm({ businessId }: CreateCategoryFormProps) {
         throw new Error(data.error || 'Failed to create category');
       }
 
-      router.push(`/dashboard/${businessId}/menu/categories`);
+      router.push(`/dashboard/${businessId}/menu/categories?menuId=${encodeURIComponent(menuId)}`);
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error creating category');
@@ -81,12 +89,18 @@ export function CreateCategoryForm({ businessId }: CreateCategoryFormProps) {
               <Label htmlFor="nameEn">Category Name (English) *</Label>
               <Input
                 id="nameEn"
+                list="category-starter-suggestions"
                 value={formData.nameEn}
                 onChange={(e) => setFormData({ ...formData, nameEn: e.target.value })}
                 required
                 disabled={isLoading}
                 placeholder="e.g. Traditional Ethiopian Dishes"
               />
+              <datalist id="category-starter-suggestions">
+                {categoryStarterTemplates[hospitalityType].map((suggestion) => (
+                  <option key={suggestion} value={suggestion} />
+                ))}
+              </datalist>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="nameAm">Category Name (Amharic)</Label>
